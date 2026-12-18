@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "scenarios.json",
+  "type": "object",
+  "required": [
+    "scenarios"
+  ],
+  "properties": {
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "at",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "pattern": "^S[0-9]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "stretch": {
+            "type": "string"
+          },
+          "enable_108": {
+            "type": "boolean"
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "at": {
+            "type": "object",
+            "required": [
+              "chainage_km",
+              "carriageway"
+            ],
+            "properties": {
+              "chainage_km": {
+                "type": "number"
+              },
+              "carriageway": {
+                "enum": [
+                  "pune_bound",
+                  "mumbai_bound"
+                ]
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "t": {
+                  "type": "number"
+                },
+                "on": {
+                  "enum": [
+                    "unit_on_scene"
+                  ]
+                },
+                "unit_type": {
+                  "type": "string"
+                },
+                "delay": {
+                  "type": "number"
+                },
+                "event": {
+                  "type": "object",
+                  "required": [
+                    "source",
+                    "method",
+                    "payload"
+                  ],
+                  "properties": {
+                    "source": {
+                      "enum": [
+                        "call_ticket",
+                        "app_sos",
+                        "ais140_panic",
+                        "phone_crash",
+                        "crew_update"
+                      ]
+                    },
+                    "method": {
+                      "enum": [
+                        "device_gnss",
+                        "android_els",
+                        "operator_chainage"
+                      ]
+                    },
+                    "accuracy_m": {
+                      "type": "number"
+                    },
+                    "offset_km": {
+                      "type": "number"
+                    },
+                    "payload": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "payload": {
+                  "type": "object"
+                },
+                "op": {
+                  "type": "object",
+                  "required": [],
+                  "description": "{ 'op': 'decline_unit'|'contact_result', ... }"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

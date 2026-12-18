@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "hospitals.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "hospital_id",
+      "name",
+      "lat",
+      "lon",
+      "icu_beds_free",
+      "last_updated",
+      "assumed"
+    ],
+    "properties": {
+      "hospital_id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "lat": {
+        "type": "number"
+      },
+      "lon": {
+        "type": "number"
+      },
+      "osm_id": {
+        "type": "string"
+      },
+      "town": {
+        "type": "string"
+      },
+      "chainage_km": {
+        "type": "number"
+      },
+      "exit_chainage_km": {
+        "type": "number"
+      },
+      "exit_name": {
+        "type": "string"
+      },
+      "access_km": {
+        "type": "number"
+      },
+      "icu_beds_free": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "last_updated": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "capability_updated_min": {
+        "type": "number"
+      },
+      "assumed_note": {
+        "type": "string"
+      },
+      "tier_assumed": {
+        "enum": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      "trauma_bay": {
+        "type": "boolean"
+      },
+      "ct_24x7": {
+        "type": "boolean"
+      },
+      "neurosurgery_on_call": {
+        "type": "boolean"
+      },
+      "orthopaedics": {
+        "type": "boolean"
+      },
+      "burns_unit": {
+        "type": "boolean"
+      },
+      "blood_bank": {
+        "type": "boolean"
+      },
+      "general_surgery": {
+        "type": "boolean"
+      },
+      "casualty": {
+        "type": "boolean"
+      },
+      "pm_rahat_designated": {
+        "type": "boolean"
+      },
+      "online": {
+        "type": "boolean"
+      },
+      "assumed": {
+        "type": "boolean"
+      },
+      "corridor_km": {
+        "type": "number"
+      }
+    }
+  }
+}

@@ -1,0 +1,288 @@
+{
+ "contentType": "application/vnd.gorules.decision",
+ "nodes": [
+  {
+   "id": "in",
+   "type": "inputNode",
+   "name": "Request",
+   "position": {
+    "x": 0,
+    "y": 100
+   }
+  },
+  {
+   "id": "t",
+   "type": "decisionTableNode",
+   "name": "Provisional",
+   "description": "Hit policy first: rows are evaluated top to bottom. No row matching means the case has a human report (or nothing machine-originated): status confirmed.",
+   "position": {
+    "x": 260,
+    "y": 100
+   },
+   "content": {
+    "hitPolicy": "first",
+    "inputs": [
+     {
+      "id": "i0",
+      "name": "human_report",
+      "field": "human_report"
+     },
+     {
+      "id": "i1",
+      "name": "has_machine",
+      "field": "has_machine"
+     },
+     {
+      "id": "i2",
+      "name": "voice_silent",
+      "field": "voice_silent"
+     },
+     {
+      "id": "i3",
+      "name": "has_ais140",
+      "field": "has_ais140"
+     },
+     {
+      "id": "i4",
+      "name": "has_app_sos",
+      "field": "has_app_sos"
+     },
+     {
+      "id": "i5",
+      "name": "has_phone_crash",
+      "field": "has_phone_crash"
+     },
+     {
+      "id": "i6",
+      "name": "other_report_nearby",
+      "field": "other_report_nearby"
+     },
+     {
+      "id": "i7",
+      "name": "contact_answered",
+      "field": "contact_answered"
+     },
+     {
+      "id": "i8",
+      "name": "stopped_min",
+      "field": "stopped_min"
+     },
+     {
+      "id": "i9",
+      "name": "age_min",
+      "field": "age_min"
+     },
+     {
+      "id": "i10",
+      "name": "nothing_found",
+      "field": "nothing_found"
+     }
+    ],
+    "outputs": [
+     {
+      "id": "o0",
+      "name": "rule_id",
+      "field": "rule_id"
+     },
+     {
+      "id": "o1",
+      "name": "status",
+      "field": "status"
+     },
+     {
+      "id": "o2",
+      "name": "dispatch",
+      "field": "dispatch"
+     },
+     {
+      "id": "o3",
+      "name": "assume_unresponsive",
+      "field": "assume_unresponsive"
+     },
+     {
+      "id": "o4",
+      "name": "operator_call_within_min",
+      "field": "operator_call_within_min"
+     },
+     {
+      "id": "o5",
+      "name": "note",
+      "field": "note"
+     }
+    ],
+    "rules": [
+     {
+      "_id": "p5-0",
+      "_description": "P5: a machine alert merged with a human report -> confirmed; human facts fill the record; the most precise location wins. Source: team assumption, pending clinician review",
+      "i0": "true",
+      "i1": "true",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "i9": "",
+      "i10": "",
+      "o0": "\"P5\"",
+      "o1": "\"confirmed\"",
+      "o2": "\"by_triage\"",
+      "o3": "",
+      "o4": "",
+      "o5": "\"machine alert corroborated by a human report\""
+     },
+     {
+      "_id": "p6-1",
+      "_description": "P6: unconfirmed after 10 min and the unit finds nothing -> false alarm, reason recorded. Source: team assumption, pending clinician review",
+      "i0": "false",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "i9": ">= 10",
+      "i10": "true",
+      "o0": "\"P6\"",
+      "o1": "\"false_alarm\"",
+      "o2": "\"stand_down\"",
+      "o3": "",
+      "o4": "",
+      "o5": "\"unconfirmed for 10 min and the unit found nothing at the location\""
+     },
+     {
+      "_id": "p1-2",
+      "_description": "P1: phone crash alert and nobody speaks -> Critical at once, treat as unresponsive, dispatch without waiting. Source: Android/iOS crash detection behaviour; team assumption, pending clinician review",
+      "i0": "false",
+      "i1": "",
+      "i2": "true",
+      "i3": "",
+      "i4": "",
+      "i5": "true",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "i9": "",
+      "i10": "",
+      "o0": "\"P1\"",
+      "o1": "\"provisional\"",
+      "o2": "\"immediate\"",
+      "o3": "true",
+      "o4": "",
+      "o5": "\"silent line after phone crash alert: dispatch without waiting\""
+     },
+     {
+      "_id": "p1-3",
+      "_description": "P1: a silent 112 app SOS line is handled as P1. Source: team assumption, pending clinician review",
+      "i0": "false",
+      "i1": "",
+      "i2": "true",
+      "i3": "",
+      "i4": "true",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "i9": "",
+      "i10": "",
+      "o0": "\"P1\"",
+      "o1": "\"provisional\"",
+      "o2": "\"immediate\"",
+      "o3": "true",
+      "o4": "",
+      "o5": "\"silent SOS line handled as P1\""
+     },
+     {
+      "_id": "p3-4",
+      "_description": "P3: P2 call unanswered and the vehicle stopped on the carriageway for 3 min -> send nearest patrol; add an ambulance on confirmation or a second report. Source: team assumption, pending clinician review",
+      "i0": "false",
+      "i1": "",
+      "i2": "",
+      "i3": "true",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "\"no\"",
+      "i8": ">= 3",
+      "i9": "",
+      "i10": "",
+      "o0": "\"P3\"",
+      "o1": "\"provisional\"",
+      "o2": "\"patrol_first\"",
+      "o3": "",
+      "o4": "",
+      "o5": "\"contact unanswered and vehicle stopped 3 min: patrol first\""
+     },
+     {
+      "_id": "p2-5",
+      "_description": "P2: AIS-140 panic with no other report within 2 km / 15 min -> provisional; operator calls the registered contact within 1 min. Source: AIS-140 panic-button spec (MoRTH); team assumption, pending clinician review",
+      "i0": "false",
+      "i1": "",
+      "i2": "",
+      "i3": "true",
+      "i4": "",
+      "i5": "",
+      "i6": "false",
+      "i7": "",
+      "i8": "",
+      "i9": "",
+      "i10": "",
+      "o0": "\"P2\"",
+      "o1": "\"provisional\"",
+      "o2": "\"hold\"",
+      "o3": "",
+      "o4": "1",
+      "o5": "\"operator calls the registered contact within 1 min\""
+     },
+     {
+      "_id": "p4-6",
+      "_description": "P4: 112 app SOS with location only -> provisional; a silent line is handled as P1 (row above). Source: 112 India SOS app; team assumption, pending clinician review",
+      "i0": "false",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "true",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "i9": "",
+      "i10": "",
+      "o0": "\"P4\"",
+      "o1": "\"provisional\"",
+      "o2": "\"hold\"",
+      "o3": "",
+      "o4": "1",
+      "o5": "\"SOS with location only: operator calls back\""
+     }
+    ]
+   }
+  },
+  {
+   "id": "out",
+   "type": "outputNode",
+   "name": "Response",
+   "position": {
+    "x": 520,
+    "y": 100
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "sourceId": "in",
+   "targetId": "t",
+   "type": "edge"
+  },
+  {
+   "id": "e2",
+   "sourceId": "t",
+   "targetId": "out",
+   "type": "edge"
+  }
+ ]
+}

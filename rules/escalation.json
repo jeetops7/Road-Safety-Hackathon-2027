@@ -1,0 +1,190 @@
+{
+ "contentType": "application/vnd.gorules.decision",
+ "nodes": [
+  {
+   "id": "in",
+   "type": "inputNode",
+   "name": "Request",
+   "position": {
+    "x": 0,
+    "y": 100
+   }
+  },
+  {
+   "id": "t",
+   "type": "decisionTableNode",
+   "name": "Escalation",
+   "description": "Hit policy collect, evaluated on every simulated minute.",
+   "position": {
+    "x": 260,
+    "y": 100
+   },
+   "content": {
+    "hitPolicy": "collect",
+    "inputs": [
+     {
+      "id": "i0",
+      "name": "pending_offer_age_min",
+      "field": "pending_offer_age_min"
+     },
+     {
+      "id": "i1",
+      "name": "best_scene_eta_min",
+      "field": "best_scene_eta_min"
+     },
+     {
+      "id": "i2",
+      "name": "projected_crash_to_care_min",
+      "field": "projected_crash_to_care_min"
+     },
+     {
+      "id": "i3",
+      "name": "air_available",
+      "field": "air_available"
+     },
+     {
+      "id": "i4",
+      "name": "unacked_prealert_min",
+      "field": "unacked_prealert_min"
+     },
+     {
+      "id": "i5",
+      "name": "minutes_since_alarm",
+      "field": "minutes_since_alarm"
+     },
+     {
+      "id": "i6",
+      "name": "unit_on_scene",
+      "field": "unit_on_scene"
+     },
+     {
+      "id": "i7",
+      "name": "has_unit_assigned_or_needed",
+      "field": "has_unit_assigned_or_needed"
+     }
+    ],
+    "outputs": [
+     {
+      "id": "o0",
+      "name": "rule_id",
+      "field": "rule_id"
+     },
+     {
+      "id": "o1",
+      "name": "action",
+      "field": "action"
+     }
+    ],
+    "rules": [
+     {
+      "_id": "e1-0",
+      "_description": "E1: no unit accepts within 1 min -> offer the next unit. Source: NHAI incident management circular (accept in 1 min)",
+      "i0": ">= 1",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"E1\"",
+      "o1": "\"offer_next_unit\""
+     },
+     {
+      "_id": "e2-1",
+      "_description": "E2: best unit ETA to scene > 10 min -> alert volunteers ahead and send a second unit. Source: NHAI circular (reach scene in 10 min within 10 km); Good Samaritan rules",
+      "i0": "",
+      "i1": "> 10",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"E2\"",
+      "o1": "\"alert_volunteers_and_second_unit\""
+     },
+     {
+      "_id": "e3-2",
+      "_description": "E3: ground ETA to a capable hospital > 60 min and air ambulance available -> air. Source: NHAI circular (nearest hospital within 1 h)",
+      "i0": "",
+      "i1": "",
+      "i2": "> 60",
+      "i3": "true",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"E3\"",
+      "o1": "\"request_air\""
+     },
+     {
+      "_id": "e3-3",
+      "_description": "E3: ground ETA to a capable hospital > 60 min and no air ambulance -> stabilise at the nearest hospital and plan a transfer. Source: NHAI circular; team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "> 60",
+      "i3": "false",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"E3\"",
+      "o1": "\"stabilise_and_transfer\""
+     },
+     {
+      "_id": "e4-4",
+      "_description": "E4: no hospital acknowledgement within 3 min -> operator calls the hospital. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": ">= 3",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"E4\"",
+      "o1": "\"operator_calls_hospital\""
+     },
+     {
+      "_id": "e5-5",
+      "_description": "E5: 15 min since first alarm with no unit on scene -> supervisor alert. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": ">= 15",
+      "i6": "false",
+      "i7": "true",
+      "o0": "\"E5\"",
+      "o1": "\"supervisor_alert\""
+     }
+    ]
+   }
+  },
+  {
+   "id": "out",
+   "type": "outputNode",
+   "name": "Response",
+   "position": {
+    "x": 520,
+    "y": 100
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "sourceId": "in",
+   "targetId": "t",
+   "type": "edge"
+  },
+  {
+   "id": "e2",
+   "sourceId": "t",
+   "targetId": "out",
+   "type": "edge"
+  }
+ ]
+}

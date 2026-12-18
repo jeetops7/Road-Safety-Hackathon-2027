@@ -1,0 +1,315 @@
+{
+ "contentType": "application/vnd.gorules.decision",
+ "nodes": [
+  {
+   "id": "in",
+   "type": "inputNode",
+   "name": "Request",
+   "position": {
+    "x": 0,
+    "y": 100
+   }
+  },
+  {
+   "id": "t",
+   "type": "decisionTableNode",
+   "name": "Triage",
+   "description": "Hit policy collect: every matching row adds its assets (max count per asset type); severity = highest matched (Minor < Critical < Mass casualty). T0 (nothing matched) is the default below: Critical until confirmed.",
+   "position": {
+    "x": 260,
+    "y": 100
+   },
+   "content": {
+    "hitPolicy": "collect",
+    "inputs": [
+     {
+      "id": "i0",
+      "name": "fire",
+      "field": "fire"
+     },
+     {
+      "id": "i1",
+      "name": "trapped",
+      "field": "trapped"
+     },
+     {
+      "id": "i2",
+      "name": "unresponsive",
+      "field": "unresponsive"
+     },
+     {
+      "id": "i3",
+      "name": "casualties",
+      "field": "casualties"
+     },
+     {
+      "id": "i4",
+      "name": "bus",
+      "field": "bus"
+     },
+     {
+      "id": "i5",
+      "name": "crash_type",
+      "field": "crash_type"
+     },
+     {
+      "id": "i6",
+      "name": "vulnerable",
+      "field": "vulnerable"
+     },
+     {
+      "id": "i7",
+      "name": "all_walking",
+      "field": "all_walking"
+     }
+    ],
+    "outputs": [
+     {
+      "id": "o0",
+      "name": "rule_id",
+      "field": "rule_id"
+     },
+     {
+      "id": "o1",
+      "name": "severity",
+      "field": "severity"
+     },
+     {
+      "id": "o2",
+      "name": "ambulances",
+      "field": "ambulances"
+     },
+     {
+      "id": "o3",
+      "name": "patrol",
+      "field": "patrol"
+     },
+     {
+      "id": "o4",
+      "name": "crane",
+      "field": "crane"
+     },
+     {
+      "id": "o5",
+      "name": "fire_service",
+      "field": "fire_service"
+     },
+     {
+      "id": "o6",
+      "name": "prealert_hospitals",
+      "field": "prealert_hospitals"
+     },
+     {
+      "id": "o7",
+      "name": "supervisor",
+      "field": "supervisor"
+     },
+     {
+      "id": "o8",
+      "name": "ambulance_if_requested",
+      "field": "ambulance_if_requested"
+     }
+    ],
+    "rules": [
+     {
+      "_id": "t1-0",
+      "_description": "T1: fire = yes -> Critical; fire service + ambulance. Source: team assumption, pending clinician review; fire response per NHAI incident management",
+      "i0": "\"yes\"",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"T1\"",
+      "o1": "\"Critical\"",
+      "o2": "1",
+      "o3": "",
+      "o4": "",
+      "o5": "1",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "t2-1",
+      "_description": "T2: trapped = yes -> Critical; crane/cutter + ambulance. Source: team assumption, pending clinician review; extrication per NHAI incident management",
+      "i0": "",
+      "i1": "\"yes\"",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"T2\"",
+      "o1": "\"Critical\"",
+      "o2": "1",
+      "o3": "",
+      "o4": "1",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "t3-2",
+      "_description": "T3: casualties >= 5 -> Mass casualty; 3 ambulances, 2 hospitals pre-alerted, supervisor alerted. Source: START mass-casualty triage; team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": ">= 5",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"T3\"",
+      "o1": "\"Mass casualty\"",
+      "o2": "3",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "2",
+      "o7": "true",
+      "o8": ""
+     },
+     {
+      "_id": "t3-3",
+      "_description": "T3: a bus is involved -> Mass casualty (same outputs as above). Source: START; team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "true",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "o0": "\"T3\"",
+      "o1": "\"Mass casualty\"",
+      "o2": "3",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "2",
+      "o7": "true",
+      "o8": ""
+     },
+     {
+      "_id": "t4-4",
+      "_description": "T4: pedestrian / two-wheeler AND unresponsive = yes -> Critical; ambulance. Source: CDC Field Triage Guidelines 2021 (altered mental status, vulnerable road user)",
+      "i0": "",
+      "i1": "",
+      "i2": "\"yes\"",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "true",
+      "i7": "",
+      "o0": "\"T4\"",
+      "o1": "\"Critical\"",
+      "o2": "1",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "t4-5",
+      "_description": "T4: pedestrian / two-wheeler AND unresponsive = unknown -> Critical; ambulance (unknown is treated as yes). Source: CDC Field Triage Guidelines 2021; team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "\"unknown\"",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "true",
+      "i7": "",
+      "o0": "\"T4\"",
+      "o1": "\"Critical\"",
+      "o2": "1",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "t5-6",
+      "_description": "T5: head-on -> Critical; ambulance + patrol. Source: CDC Field Triage Guidelines 2021 (high-energy mechanism); team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "\"head_on\"",
+      "i6": "",
+      "i7": "",
+      "o0": "\"T5\"",
+      "o1": "\"Critical\"",
+      "o2": "1",
+      "o3": "1",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "t6-7",
+      "_description": "T6: rear-end AND everyone walking AND nobody trapped -> Minor; patrol, ambulance only if requested. Source: START (walking wounded = minor); team assumption, pending clinician review",
+      "i0": "",
+      "i1": "\"no\"",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "\"rear_end\"",
+      "i6": "",
+      "i7": "\"yes\"",
+      "o0": "\"T6\"",
+      "o1": "\"Minor\"",
+      "o2": "0",
+      "o3": "1",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": "true"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out",
+   "type": "outputNode",
+   "name": "Response",
+   "position": {
+    "x": 520,
+    "y": 100
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "sourceId": "in",
+   "targetId": "t",
+   "type": "edge"
+  },
+  {
+   "id": "e2",
+   "sourceId": "t",
+   "targetId": "out",
+   "type": "edge"
+  }
+ ],
+ "defaults": {
+  "rule_id": "T0",
+  "severity": "Critical",
+  "ambulances": 1,
+  "note": "Critical until confirmed (safe default). Source: team assumption"
+ }
+}

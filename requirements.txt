@@ -8,5 +8,16 @@ langchain-anthropic
 langchain-ollama
 faiss-cpu
 fastembed
-pytest
+pydantic>=2
 httpx
+# rules engine (GoRules ZEN); a pure-Python fallback evaluator is used if this is missing
+zen-engine
+# corridor build and simulation
+networkx
+shapely
+simpy
+numpy
+matplotlib
+# tests
+pytest
+hypothesis

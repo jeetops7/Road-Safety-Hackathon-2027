@@ -11,3 +11,11 @@ venv/
 ENV/
 .pytest_cache/
 .cache/
+.venv/
+.hypothesis/
+.claude/
+*.log
+ollama*.log
+.ollama/
+scratch/
+*.tmp

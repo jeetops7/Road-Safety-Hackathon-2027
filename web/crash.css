@@ -1,0 +1,50 @@
+/* crash-response additions on top of Sentinel's style.css */
+.simtag{color:var(--amber)!important;font-weight:700;letter-spacing:.06em}
+.attr b{color:var(--amber)}
+.dlink{color:var(--fg2);font-size:.8rem;text-decoration:none;padding:8px 10px;border-radius:99px;border:1px solid var(--line)}
+.dlink:hover{background:rgba(255,255,255,.12)}
+.plabel{font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3)}
+.dock{gap:8px;max-width:98vw}.dock button{padding:9px 14px}
+
+/* unit and hospital pins */
+.pin.unit i{width:14px;height:14px;left:-7px;top:-7px;border-radius:5px;font-style:normal;font-size:9px;font-weight:700;color:#04101e;display:flex;align-items:center;justify-content:center}
+.pin.unit.s-available i{background:var(--mint)}
+.pin.unit.s-dispatched i{background:var(--amber);box-shadow:0 0 12px rgba(255,179,64,.8)}
+.pin.unit.s-on_scene i{background:var(--red);box-shadow:0 0 12px rgba(255,92,77,.8)}
+.pin.unit.s-transporting i{background:#fff;box-shadow:0 0 12px rgba(255,255,255,.8)}
+.pin.unit.s-returning i{background:#8A93A6}
+.pin.unit .lab{font-size:10px;padding:2px 8px;opacity:0}
+body.near .pin.unit .lab{opacity:.95}
+.pin.hosp i{background:#7FB2FF;border-radius:3px;width:13px;height:13px;left:-6.5px;top:-6.5px}
+.pin.hosp.stale i{background:#8A93A6}
+.pin.hosp .lab{opacity:0}
+.pin.hosp:hover .lab{opacity:.95;z-index:5}
+.pin.hosp.inc i:after{content:"";position:absolute;inset:-8px;border-radius:50%;border:1.5px solid var(--mint);animation:ping 1.8s ease-out infinite}
+.pin.jx i{width:6px;height:6px;left:-3px;top:-3px;background:rgba(255,255,255,.5);border:0;box-shadow:none}
+.pin.jx .lab{opacity:0;background:rgba(8,12,20,.6)}
+.pin.jx:hover .lab{opacity:.9}
+
+/* case cards */
+.inc .gh{font-family:var(--mono);font-size:.78rem;color:var(--fg)}
+.inc .gh.run{color:var(--amber)}
+.inc .meta{font-size:.76rem;color:var(--fg2);margin-top:6px;line-height:1.6}
+.inc .rules{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.rchip{font-family:var(--mono);font-size:.64rem;padding:2px 7px;border-radius:7px;background:rgba(156,196,255,.1);color:var(--ice)}
+.badge-prov{background:rgba(255,179,64,.18);color:var(--amber)}
+.tl{margin-top:0}
+.tlrow{display:flex;gap:10px;padding:5px 0;font-size:.78rem;color:var(--fg2);line-height:1.5}
+.tlrow b{font-family:var(--mono);font-weight:500;color:var(--fg3);min-width:42px}
+.tlrow em{font-style:normal;font-family:var(--mono);font-size:.66rem;color:var(--ice);margin-left:6px}
+
+/* intake form */
+.icard{max-width:640px}
+.iform{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;padding:6px 26px 26px}
+.iform label{display:flex;flex-direction:column;gap:5px;font-size:.7rem;color:var(--fg3);letter-spacing:.04em}
+.iform label.wide,.iform .wide{grid-column:1/-1}
+.iform input,.iform select,.iform textarea{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:.86rem;color:var(--fg);outline:none}
+.iform select option{background:#12161F}
+.iform button{border:1px solid var(--line);background:rgba(255,255,255,.08);border-radius:99px;padding:9px 18px;cursor:pointer;font-size:.82rem}
+.iform button.primary{background:#fff;color:#0A0D14}
+.prow{display:flex;gap:12px;align-items:center}.pnote{font-size:.74rem;color:var(--fg2)}
+.tlwrap{padding:6px 14px 10px 50px}
+.kpi-note{font-size:.68rem;color:var(--fg3);margin:4px 4px 0}

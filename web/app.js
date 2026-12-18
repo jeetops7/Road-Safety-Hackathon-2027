@@ -1,211 +1,109 @@
 (() => {
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SEV = {CRITICAL:'#FF5C4D', HIGH:'#FF8A3D', MEDIUM:'#FFB340', LOW:'#9CC4FF'};
-const STATUS = {IN_TRANSIT:'#DCE8FF', AT_CHECKPOINT:'#5EE0A0', DELAYED:'#FF5C4D', DELIVERED:'#8A93A6'};
+const SEV = {CRITICAL:'#FF5C4D', 'MASS CASUALTY':'#FF2D6F', MINOR:'#9CC4FF'};
+const UCOL = {available:'#5EE0A0', dispatched:'#FFB340', on_scene:'#FF5C4D', transporting:'#FFFFFF', returning:'#8A93A6'};
+const UGLYPH = {ambulance:'A', patrol:'P', crane:'C', fire_service:'F'};
 const ENGINE_LABEL = {rules:'Offline', claude:'Claude', ollama:'Ollama'};
+const CW = {pune_bound:'Pune-bound', mumbai_bound:'Mumbai-bound'};
+const STAT_LABEL = {provisional:'Provisional', confirmed:'Confirmed', false_alarm:'False alarm', closed:'Closed'};
+const CRASH = ['head_on','rear_end','side','rollover','pedestrian','run_off','unknown'];
 
-const STORE = 'sentinel.layers';
-const layers = Object.assign({delayed: true, rerouted: true, normal: false, sea: true, air: true, rail: true, road: true},
+const STORE = 'crash.layers';
+const layers = Object.assign({prov: true, conf: true, done: false, ambulance: true, patrol: true, crane: true, fire_service: true, hospitals: true, coverage: false},
   (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })());
-const LAYER_DEFS = [
-  ['delayed', 'Delayed', '#FF5C4D'], ['rerouted', 'Rerouted', '#5EE0A0'], ['normal', 'On time', '#9CC4FF'],
-  null, ['sea', 'Sea'], ['air', 'Air'], ['rail', 'Rail'], ['road', 'Road'],
-];
-const cls = (s) => (s.status === 'DELAYED' ? 'delayed' : s.mitigated ? 'rerouted' : 'normal');
-let S = null, focusHub = null, picked = null, tab = 'incidents', fresh = false, flash = [], busy = false, query = '';
+const LAYER_DEFS = [['prov','Provisional','#FFB340'], ['conf','Confirmed','#FF5C4D'], ['done','Closed / false alarm','#8A93A6'], null,
+  ['ambulance','Ambulance'], ['patrol','Patrol'], ['crane','Crane'], ['fire_service','Fire'], null, ['hospitals','Hospitals'], ['coverage','Coverage']];
+const caseKey = (c) => (c.status === 'provisional' ? 'prov' : c.status === 'confirmed' ? 'conf' : 'done');
+let S = null, picked = null, tab = 'incidents', fresh = false, busy = false, query = '', covData = null, covAsked = false;
+const pins = new Map();
 
-// ---------- globe ----------
-const HOME = {lat: 24, lng: 15, altitude: 2.4};
-const SIDE = {'Salt Lake Depot': 'l', 'Phoenix Hub': 'l', 'Denver Hub': 'l', 'Dallas Center': 'l', 'Louisville Hub': 'l', 'Chicago Transit': 'a', 'DC Connect': 'b', 'Rotterdam Gateway': 'l', 'Hamburg Port': 'a', 'London Thames Hub': 'l', 'Frankfurt Air Hub': 'b', 'Shenzhen Yantian': 'b', 'Hong Kong Air Hub': 'r', 'Busan Terminal': 'a', 'Mumbai Nhava Sheva': 'l', 'Panama Colon Hub': 'l', 'Long Beach Gateway': 'l', 'Atlanta Sort': 'r', 'Savannah Port': 'b'};
-const hubPins = new Map(), cityPins = new Map();
-const STROKE = {sea: 0.9, road: 0.7, rail: 0.8};
-const ROUTES = {}, asked = new Set();
-
-
-const world = Globe({animateIn: true, rendererConfig: {antialias: true, alpha: true, powerPreference: 'high-performance'}})($('#globe'))
+// ---------- globe: starts over the expressway ----------
+const HOME = {lat: 18.83, lng: 73.42, altitude: 0.075};
+const world = Globe({animateIn: false, rendererConfig: {antialias: true, alpha: true, powerPreference: 'high-performance'}})($('#globe'))
   .globeImageUrl('vendor/earth-blue-marble.jpg')
   .bumpImageUrl('vendor/earth-topology.png')
   // sharp slippy-map imagery streamed per zoom level; the bundled texture is the offline fallback
   .globeTileEngineUrl((x, y, l) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`)
   .backgroundColor('rgba(0,0,0,0)')
-  .atmosphereColor('#8DB8FF').atmosphereAltitude(0.16)
+  .atmosphereColor('#8DB8FF').atmosphereAltitude(0.08)
   .pointOfView(HOME)
-  .htmlLat('lat').htmlLng('lng').htmlAltitude(0.012)
-  .htmlElement((d) => d.el)
-  .arcStartLat((d) => d.a[0]).arcStartLng((d) => d.a[1]).arcEndLat((d) => d.b[0]).arcEndLng((d) => d.b[1])
-  .arcAltitude((d) => d.alt).arcColor((d) => d.color).arcStroke(0.3)
-  // sea / rail / road follow real surface routes; only air freight flies as arcs
-  .pathPoints('pts').pathPointLat((p) => p[0]).pathPointLng((p) => p[1]).pathPointAlt(0.004).pathTransitionDuration(0)
-  .pathColor((d) => d.color).pathStroke((d) => STROKE[d.mode] || 0.3)
-  .pathDashLength((d) => (d.mode === 'rail' ? 0.012 : 1)).pathDashGap((d) => (d.mode === 'rail' ? 0.008 : 0)).pathDashAnimateTime(0)
-  .arcDashLength(1).arcDashGap(0).arcDashAnimateTime(0)
-  .ringColor((d) => (t) => `rgba(${d.rgb},${(1 - t) * 0.85})`).ringAltitude(0.009)
-  .ringMaxRadius((d) => d.r).ringPropagationSpeed(1.6).ringRepeatPeriod((d) => d.period);
-
+  .htmlLat('lat').htmlLng('lng').htmlAltitude(0.0004).htmlElement((d) => d.el)
+  .pathPoints('pts').pathPointLat((p) => p[0]).pathPointLng((p) => p[1]).pathPointAlt(0.0003).pathTransitionDuration(0)
+  .pathColor((d) => d.color).pathStroke((d) => d.w).pathDashLength((d) => d.dash || 1).pathDashGap((d) => (d.dash ? d.dash : 0)).pathDashAnimateTime(0)
+  .ringColor((d) => (t) => `rgba(${d.rgb},${(1 - t) * 0.85})`).ringAltitude(0.0004)
+  .ringMaxRadius((d) => d.r).ringPropagationSpeed(0.25).ringRepeatPeriod((d) => d.period);
 window.world = world;
 const mat = world.globeMaterial();
-mat.bumpScale = 3; mat.shininess = 8;
+mat.bumpScale = 0.5; mat.shininess = 8;
 const ctl = world.controls();
-ctl.autoRotate = true; ctl.autoRotateSpeed = 0.22; ctl.enableDamping = true; ctl.minDistance = 103;
-ctl.addEventListener('start', () => { ctl.autoRotate = false; });
-ctl.addEventListener('change', () => { const a = world.pointOfView().altitude; document.body.classList.toggle('near', a < 0.9); document.body.classList.toggle('mid', a < 1.9); document.body.classList.toggle('far', a > 0.85); });
+ctl.autoRotate = false; ctl.enableDamping = true; ctl.minDistance = 100.25; ctl.zoomSpeed = 0.8; ctl.rotateSpeed = 0.35;
+ctl.addEventListener('change', () => { const a = world.pointOfView().altitude; document.body.classList.toggle('near', a < 0.12); document.body.classList.toggle('mid', a < 0.4); document.body.classList.toggle('far', a > 0.2); });
 world.renderer().setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 const fit = () => world.width(innerWidth).height(innerHeight);
 addEventListener('resize', fit); fit();
+document.body.classList.add('near', 'mid');
 
-// --- real-time night side: a shell over the globe that shows the night-lights
-// texture only where the sun is below the horizon right now.
-function subsolar(date = new Date()) {
-  const rad = Math.PI / 180, d = date.getTime() / 86400000 + 2440587.5 - 2451545.0;
-  const g = (357.529 + 0.98560028 * d) * rad;
-  const L = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad;
-  const e = (23.439 - 3.6e-7 * d) * rad;
-  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
-  const gmst = (((280.46061837 + 360.98564736629 * d) % 360) + 360) % 360;
-  let lng = ra / rad - gmst; lng = ((lng + 540) % 360) - 180;
-  return {lat: dec / rad, lng};
-}
-const toVec = ({lat, lng}) => { // same convention three-globe uses for polar -> cartesian
-  const phi = (90 - lat) * Math.PI / 180, th = (90 - lng) * Math.PI / 180;
-  return [Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th)];
-};
-function installNight(tries = 0) {
-  let globeMesh = null;
-  world.scene().traverse((o) => { if (o.material === mat && o.geometry && o.geometry.type === 'SphereGeometry' && !globeMesh) globeMesh = o; });
-  if (!globeMesh) { if (tries < 40) setTimeout(() => installNight(tries + 1), 100); return; }
-  const img = new Image();
-  img.onload = () => {
-    const tex = new mat.map.constructor(img);
-    tex.colorSpace = mat.map.colorSpace; tex.anisotropy = 8; tex.needsUpdate = true;
-    const m = new mat.constructor({map: tex, transparent: true, depthWrite: false, shininess: 0});
-    const V3 = world.camera().position.constructor, sun = new V3();
-    const setSun = () => { const v = toVec(subsolar()); sun.set(v[0], v[1], v[2]); };
-    setSun(); setInterval(setSun, 60000);
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.sunDir = {value: sun};
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sunDir;\nvarying vec3 vWN;')
-        .replace('#include <dithering_fragment>', `
-          float sunDot = dot(normalize(vWN), normalize(sunDir));
-          float night = 1.0 - smoothstep(-0.10, 0.12, sunDot);
-          vec3 lights = diffuseColor.rgb * 1.9;
-          gl_FragColor = vec4(lights * night + vec3(0.012, 0.022, 0.055) * night, night * 0.86);`);
-    };
-    m.customProgramCacheKey = () => 'sentinel-night';
-    const shell = new globeMesh.constructor(new globeMesh.geometry.constructor(100, 90, 90), m);
-    shell.rotation.copy(globeMesh.rotation); shell.scale.setScalar(1.0022); shell.renderOrder = 2; shell.raycast = () => {};
-    globeMesh.parent.add(shell);
-  };
-  img.src = 'vendor/earth-night.jpg';
-}
-installNight();
-
-// ---------- pins ----------
 const tip = $('#tip');
-addEventListener('mousemove', (e) => { tip.style.left = Math.min(e.clientX + 18, innerWidth - 280) + 'px'; tip.style.top = e.clientY + 18 + 'px'; });
-function fly(lat, lng, altitude = 1.1) { ctl.autoRotate = false; world.pointOfView({lat, lng, altitude}, 1400); }
+addEventListener('mousemove', (e) => { tip.style.left = Math.min(e.clientX + 18, innerWidth - 300) + 'px'; tip.style.top = e.clientY + 18 + 'px'; });
+function fly(lat, lng, altitude = 0.03) { world.pointOfView({lat, lng, altitude}, 1200); }
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 
-function pinEl(map, key, cls, lat, lng) {
-  let o = map.get(key);
-  if (!o) { o = {lat, lng, el: document.createElement('div')}; o.el.className = cls; map.set(key, o); }
+function pin(key, cls) {
+  let o = pins.get(key);
+  if (!o) { o = {lat: 0, lng: 0, el: document.createElement('div')}; pins.set(key, o); }
+  o.el.className = cls;
   return o;
 }
-const WORST = ['DELAYED', 'AT_CHECKPOINT', 'IN_TRANSIT'];
-function hubPinsData() {
+function showTip(el, html) { el.onmouseenter = () => { tip.innerHTML = html; tip.style.opacity = 1; }; el.onmouseleave = () => { tip.style.opacity = 0; }; }
+
+function pinData() {
   const out = [];
-  for (const h of S.hubs) {
-    const ships = S.shipments.filter((s) => s.warehouse_checkpoint === h.name && s.status !== 'DELIVERED');
-    const worst = WORST.find((k) => ships.some((s) => s.status === k)) || 'IN_TRANSIT';
-    const hit = S.events.some((e) => Math.abs(e.lat - h.lat) < .01 && Math.abs(e.lng - h.lng) < .01);
-    const o = pinEl(hubPins, h.name, 'pin hub', h.lat, h.lng);
-    o.el.className = `pin hub s-${worst.toLowerCase()}${hit ? ' hit' : ''} side-${SIDE[h.name] || 'r'}`;
-    o.el.innerHTML = `<i></i><span class="lab">${esc(h.name)}${ships.length ? `<b>${ships.length}</b>` : ''}</span>`;
-    o.el.onmouseenter = () => {
-      tip.innerHTML = `<b>${esc(h.name)}</b><br>` + (ships.slice(0, 8).map((s) => `<span><i class="d" style="background:${STATUS[s.status]}"></i>${esc(s.shipment_id)} · ${esc(s.cargo || '')} · ${esc(s.mode || '')}</span>`).join('<br>') + (ships.length > 8 ? `<br><span>+${ships.length - 8} more</span>` : '') + '<br><span>Click to open the dashboard</span>');
-      tip.style.opacity = 1;
-      if (focusHub !== h.name) { focusHub = h.name; paintArcs(); }
-    };
-    o.el.onmouseleave = () => { tip.style.opacity = 0; if (focusHub === h.name) { focusHub = null; paintArcs(); } };
-    o.el.onclick = () => openNode('hub', h.name);
+  for (const j of S.corridor.interchanges) {
+    const o = pin('jx' + j.chainage_km, 'pin jx'); o.lat = j.lat; o.lng = j.lon;
+    o.el.innerHTML = `<i></i><span class="lab">${esc(j.name)} · km ${j.chainage_km}</span>`;
+    showTip(o.el.querySelector('i'), `<b>${esc(j.name)}</b><br><span>Interchange at km ${j.chainage_km}: the only place a vehicle can change carriageway${j.assumed ? ' (ASSUMED stand-in)' : ''}</span>`);
+    out.push(o);
+  }
+  if (layers.hospitals) for (const h of S.hospitals) {
+    const o = pin('h' + h.hospital_id, `pin hosp${h.capability_stale ? ' stale' : ''}${h.incoming ? ' inc' : ''}`); o.lat = h.lat; o.lng = h.lon;
+    o.el.innerHTML = `<i></i><span class="lab">${esc(h.name.length > 34 ? h.name.slice(0, 32) + '…' : h.name)}</span>`;
+    const caps = ['trauma_bay','ct_24x7','neurosurgery_on_call','orthopaedics','burns_unit','blood_bank','general_surgery'].filter((k) => h[k]).map((k) => k.replace(/_/g, ' '));
+    showTip(o.el.querySelector('i'), `<b>${esc(h.name)}</b><br><span>ASSUMED capability (name and location are real OSM data)<br>${esc(caps.join(', ') || 'casualty only')}<br>ICU beds free ${h.icu_beds_free} · PM RAHAT ${h.pm_rahat_designated ? 'yes' : 'no'}${h.capability_stale ? '<br>capability older than 12 h: counts as unknown' : ''}<br><a>Open board: hospital.html#${h.hospital_id}</a></span>`);
+    o.el.querySelector('i').onclick = () => window.open('hospital.html#' + h.hospital_id, '_blank');
+    out.push(o);
+  }
+  for (const u of S.units) {
+    if (!layers[u.type]) continue;
+    const o = pin('u' + u.unit_id, `pin unit s-${u.status}`); o.lat = u.lat; o.lng = u.lon;
+    o.el.innerHTML = `<i>${UGLYPH[u.type]}</i><span class="lab">${esc(u.unit_id)} · ${u.status.replace('_', ' ')}</span>`;
+    showTip(o.el.querySelector('i'), `<b>${esc(u.name)}</b><br><span>${esc(u.status.replace('_', ' '))}${u.case_id ? ' · ' + esc(u.case_id) : ''}${u.eta_remaining_min != null ? ' · ' + u.eta_remaining_min + ' min left' : ''}<br>km ${u.chainage_km.toFixed(1)} ${esc(CW[u.carriageway])}<br>SIMULATED position · base site ASSUMED</span>`);
     out.push(o);
   }
   return out;
 }
-function cityPinsData(drawn) {
-  const active = new Set();
-  for (const s of drawn) { active.add(s.origin); active.add(s.destination); }
-  return S.cities.map((c) => {
-    const o = pinEl(cityPins, c.name, 'pin city', c.lat, c.lng);
-    o.el.className = 'pin city' + (active.has(c.name) ? ' active' : '');
-    o.el.innerHTML = `<i></i><span class="lab">${esc(c.name.split(',')[0])}</span>`;
-    o.el.onmouseenter = () => { tip.innerHTML = `<b>${esc(c.name)}</b><br><span>Click to open the city dashboard</span>`; tip.style.opacity = 1; };
-    o.el.onmouseleave = () => { tip.style.opacity = 0; };
-    o.el.onclick = () => openNode('city', c.name);
-    return o;
-  });
-}
-const gcDeg = (a, b) => {
-  const r = Math.PI / 180, dl = (b[1] - a[1]) * r;
-  return Math.acos(Math.min(1, Math.sin(a[0] * r) * Math.sin(b[0] * r) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.cos(dl))) / r;
-};
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
 
-let pinSig = '';
-function drawnShipments() {
-  return S.shipments.filter((s) => s.from && s.to && s.status !== 'DELIVERED' &&
-    (s.warehouse_checkpoint === focusHub || (layers[cls(s)] && layers[s.mode || 'road'])));
-}
-const ARC_COLOR = {delayed: 'rgba(255,92,77,.92)', rerouted: 'rgba(94,224,160,.92)', normal: 'rgba(156,196,255,.78)'};
-function paintArcs() {
-  const drawn = drawnShipments(), arcs = [], paths = [], missing = new Set();
-  for (const s of drawn) {
-    const focus = s.warehouse_checkpoint === focusHub, c = cls(s);
-    const col = focus && c === 'normal' ? 'rgba(255,255,255,.95)' : ARC_COLOR[c];
-    if (s.mode === 'air') {
-      for (const [a, b] of [[s.from, s.hub], [s.hub, s.to]]) {
-        const A = [a.lat, a.lng], B = [b.lat, b.lng];
-        arcs.push({a: A, b: B, color: [col, col], alt: 0.025 + gcDeg(A, B) / 180 * 0.22, mode: 'air'});
-      }
-      continue;
-    }
-    const legs = ROUTES[s.route_key];
-    if (!legs) { if (!asked.has(s.route_key)) missing.add(s.route_key); continue; }
-    for (const leg of legs) if (leg.path && leg.path.length > 1) paths.push({pts: leg.path, color: col, mode: leg.mode});
-  }
-  world.arcsData(arcs);
-  world.pathsData(paths);
-  if (missing.size) fetchRoutes([...missing]);
-  const cities = cityPinsData(drawn), sig = [...new Set(drawn.flatMap((d) => [d.origin, d.destination]))].sort().join('|');
-  if (sig !== pinSig) { pinSig = sig; world.htmlElementsData([...cities, ...hubPinsData()]); }
-}
-async function fetchRoutes(keys) {
-  keys.forEach((k) => asked.add(k));
-  for (let i = 0; i < keys.length; i += 30) {
-    try {
-      Object.assign(ROUTES, await api('routes', {keys: keys.slice(i, i + 30)}));
-    } catch { keys.slice(i, i + 30).forEach((k) => asked.delete(k)); }
-  }
-  paintArcs();
-}
-function paintLayers() {
-  const live = S.shipments.filter((s) => s.status !== 'DELIVERED');
-  const isStatus = (k) => k in ARC_COLOR;
-  // status counts respect the enabled modes; mode counts respect the enabled statuses
-  const count = (k) => live.filter((s) => (isStatus(k) ? cls(s) === k && layers[s.mode || 'road'] : (s.mode || 'road') === k && layers[cls(s)])).length;
-  $('#layers').innerHTML = '<span class="lt">Routes</span>' + LAYER_DEFS.map((d) => {
-    if (d === null) return '<span class="lsep"></span>';
-    const n = count(d[0]);
-    return `<button class="chipbtn ${layers[d[0]] ? 'on' : ''} ${n === 0 ? 'zero' : ''}" data-k="${d[0]}">${d[2] ? `<i style="background:${d[2]}"></i>` : ''}${d[1]}<em>${n}</em></button>`;
-  }).join('');
-}
 function paintGlobe() {
-  pinSig = ''; // hub pins re-render with fresh counts/status
-  paintArcs();
-  paintLayers();
-  world.ringsData(S.events.map((e) => ({lat: e.lat, lng: e.lng, rgb: hex(SEV[e.severity] || SEV.LOW), r: e.severity === 'CRITICAL' ? 6 : 4.5, period: 1800}))
-    .concat(flash.map((f) => ({...f, rgb: '94,224,160', r: 3, period: 1100}))));
+  const paths = [];
+  const C = S.corridor;
+  paths.push({pts: C.lines.pune_bound, color: 'rgba(120,180,255,.95)', w: 0.010});
+  paths.push({pts: C.lines.mumbai_bound, color: 'rgba(255,170,110,.95)', w: 0.010});
+  if (layers.coverage && covData && covData.available) {
+    const L = C.lines;
+    for (const sg of covData.segments) {
+      const line = L[sg.cw === 'pune_bound' ? 'pune_bound' : 'mumbai_bound'];
+      const i = Math.min(line.length - 2, Math.round(sg.km / 0.5));
+      const ok10 = sg.eta <= 10, col = ok10 ? 'rgba(94,224,160,.9)' : sg.ok60 ? 'rgba(255,179,64,.9)' : 'rgba(255,92,77,.9)';
+      paths.push({pts: [line[i], line[i + 1]], color: col, w: 0.022});
+    }
+  }
+  for (const u of S.units) if (u.route && u.route.length > 1 && layers[u.type]) paths.push({pts: u.route, color: u.type === 'ambulance' ? 'rgba(255,255,255,.95)' : 'rgba(255,179,64,.9)', w: 0.016, dash: u.status === 'dispatched' ? 0.02 : 0});
+  world.pathsData(paths);
+  world.htmlElementsData(pinData());
+  const vis = S.cases.filter((c) => layers[caseKey(c)] && c.status !== 'false_alarm' || (c.status === 'false_alarm' && layers.done));
+  const rings = vis.filter((c) => c.status === 'provisional' || c.status === 'confirmed').map((c) => ({lat: c.lat, lng: c.lon, rgb: hex(SEV[c.severity.toUpperCase()] || SEV.CRITICAL), r: 0.12, period: 1800}));
+  for (const v of S.volunteer_alerts) rings.push({lat: S.cases.find((c) => c.case_id === v.case_id)?.lat ?? 0, lng: S.cases.find((c) => c.case_id === v.case_id)?.lon ?? 0, rgb: '94,224,160', r: 0.25, period: 2600});
+  world.ringsData(rings);
 }
 
 // ---------- api ----------
@@ -216,45 +114,49 @@ async function api(path, body) {
 async function act(path, body) {
   if (busy) return;
   setBusy(true);
-  const before = S ? S.audit.length : 0, beforeInv = S ? S.investigations.length : 0;
+  const before = S ? S.investigations.length : 0, ids = new Set(S ? S.cases.map((c) => c.case_id) : []);
   try {
     S = await api(path, body);
-    const added = S.audit.slice(0, Math.max(0, S.audit.length - before));
-    if (S.investigations.length > beforeInv) {
-      fresh = true; tab = 'trace';
-      const ev = S.investigations[0].event, geo = S.events.find((e) => e.event_id === ev.event_id);
-      if (geo) fly(geo.lat, geo.lng);
-      const byId = Object.fromEntries(S.shipments.map((s) => [s.shipment_id, s]));
-      flash = added.map((a) => byId[a.shipment_id]).filter(Boolean).map((s) => ({lat: s.hub.lat, lng: s.hub.lng}));
-      setTimeout(() => { flash = []; paintGlobe(); }, 7000);
-    }
-    if (path === 'reset') { flash = []; tab = 'incidents'; world.pointOfView(HOME, 1200); }
-  } finally { setBusy(false); render(); if (dash.open) refreshDash(); }
+    const newCase = S.cases.find((c) => !ids.has(c.case_id));
+    if (path === 'inject' && newCase) { tab = 'incidents'; fresh = true; fly(newCase.lat, newCase.lon, 0.03); }
+    if (S.investigations.length > before && path === 'inject') { fresh = true; tab = 'trace'; }
+    if (path === 'reset') { tab = 'incidents'; world.pointOfView(HOME, 1000); }
+  } finally { setBusy(false); render(); if (dash.open) renderDash(); }
 }
 function setBusy(b) {
   busy = b;
-  document.querySelectorAll('.dock button').forEach((el) => (el.disabled = b));
-  $('#btn-tick').textContent = b ? 'Agent working…' : 'Advance';
+  document.querySelectorAll('.dock button').forEach((el) => (el.disabled = b && el.id !== 'btn-auto'));
+  $('#btn-tick').textContent = b ? 'Working…' : 'Advance 1 min';
 }
 
 // ---------- render ----------
 function render() {
-  $('#tick').textContent = 'Tick ' + S.tick;
+  $('#tick').textContent = `${S.clock_hm} IST${S.night ? ' · night' : ''} · +${S.tick} min`;
   $('#retrieval').textContent = 'RAG · ' + S.retrieval;
-  const live = S.shipments.filter((s) => s.status !== 'DELIVERED');
-  const delayed = live.filter((s) => s.status === 'DELAYED').length;
+  $('#rengine').textContent = 'rules · ' + S.rules_engine;
+  const k = S.kpis;
   $('#stats').innerHTML = [
-    ['In network', live.length, ''], ['Delayed', delayed, delayed ? 'hot' : ''], ['Delivered', S.shipments.length - live.length, ''],
-    ['Incidents', S.events.length, ''], ['Agent actions', S.audit.length, ''],
+    ['Active cases', k.active_cases, k.active_cases ? 'hot' : ''], ['Units free', `${k.units_free}/${k.units_total}`, ''],
+    ['Median time to scene', k.median_time_to_scene == null ? '–' : k.median_time_to_scene + ' min', ''],
+    ['Median crash to care', k.median_crash_to_care == null ? '–' : k.median_crash_to_care + ' min', ''],
+    ['Capable hospital ≤ 60 min', k.pct_capable_within_60 == null ? '–' : k.pct_capable_within_60 + '%', ''],
   ].map(([l, n, c]) => `<div class="stat ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
-
   if (!S.scenarios.some((e) => e.event_id === picked)) picked = S.scenarios.length ? S.scenarios[0].event_id : null;
   paintMenu();
   $('#btn-inject').disabled = busy || !S.scenarios.length;
   $('#engine').innerHTML = S.engines.map((e) => `<button data-e="${e}" class="${e === S.engine ? 'on' : ''}">${ENGINE_LABEL[e]}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-  paintGlobe();
-  pane();
+  paintLayers(); paintGlobe(); pane();
+}
+
+function paintLayers() {
+  const cnt = (k) => k in {prov:1, conf:1, done:1} ? S.cases.filter((c) => caseKey(c) === k).length
+    : ['ambulance','patrol','crane','fire_service'].includes(k) ? S.units.filter((u) => u.type === k).length : k === 'hospitals' ? S.hospitals.length : null;
+  $('#layers').innerHTML = '<span class="lt">Show</span>' + LAYER_DEFS.map((d) => {
+    if (d === null) return '<span class="lsep"></span>';
+    const n = cnt(d[0]);
+    return `<button class="chipbtn ${layers[d[0]] ? 'on' : ''} ${n === 0 ? 'zero' : ''}" data-k="${d[0]}">${d[2] ? `<i style="background:${d[2]}"></i>` : ''}${d[1]}${n == null ? '' : `<em>${n}</em>`}</button>`;
+  }).join('');
 }
 
 function pane() {
@@ -265,228 +167,168 @@ function pane() {
   fresh = false;
 }
 
+function goldenHtml(c) {
+  const m = Math.round(c.golden_clock_min);
+  return `<span class="gh ${c.golden_clock_running ? 'run' : ''}">${c.golden_clock_running ? '⏱ ' : '✔ '}${m} min${m > 60 ? ' (over the golden hour)' : ''}</span>`;
+}
 function incidents() {
-  const cards = S.events.length ? [...S.events].reverse().map((e) => `
-    <div class="inc" data-fly="${e.lat},${e.lng}">
-      <div class="row"><span class="sev" style="background:${SEV[e.severity]};box-shadow:0 0 12px ${SEV[e.severity]}"></span><h4>${esc(e.type)}</h4>
-        <span class="tag ${e.handled ? 'ok' : 'warn'}">${e.handled ? 'Resolved by agent' : 'Pending'}</span></div>
-      <p>${esc(e.description)}</p><div class="ids">${esc(e.region || '')} · ${(e.affected_shipments || []).length} shipments · clears in ${e.ticks_left} ticks<br>${esc((e.affected_shipments || []).slice(0, 8).join(' · '))}${(e.affected_shipments || []).length > 8 ? ' …' : ''}</div></div>`).join('')
-    : `<div class="empty"><b>All clear</b>No active disruptions on the network.<br>Advance the simulation or inject a scenario below.</div>`;
-  const log = S.audit.length ? S.audit.slice(0, 10).map((a) => `<div class="log"><span class="tag ice">${esc(a.action)}</span><b>${esc(a.shipment_id)}</b><span>${esc(a.details)}</span></div>`).join('') : '';
-  return `<div class="eyebrow">Active incidents</div>${cards}${log ? `<div class="eyebrow">Audit log</div>${log}` : ''}`;
+  const list = S.cases.filter((c) => layers[caseKey(c)]);
+  const cards = list.length ? [...list].reverse().map((c) => `
+    <div class="inc" data-fly="${c.lat},${c.lon}">
+      <div class="row"><span class="sev" style="background:${SEV[c.severity.toUpperCase()]};box-shadow:0 0 12px ${SEV[c.severity.toUpperCase()]}"></span><h4>${esc(c.case_id)} · ${esc(c.crash_type.replace('_', ' '))}</h4>
+        ${c.provisional ? '<span class="tag badge-prov">PROVISIONAL</span>' : `<span class="tag ${c.status === 'confirmed' ? 'ok' : ''}">${esc(STAT_LABEL[c.status])}</span>`}
+        ${c.possible_duplicate ? '<span class="tag warn">possible duplicate</span>' : ''}</div>
+      <div class="meta">km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}${c.carriageway_unconfirmed ? ' (carriageway unconfirmed)' : ''} · ${esc(c.severity)} · ${c.casualties_reported} casualt${c.casualties_reported === 1 ? 'y' : 'ies'} · ${esc(c.sources_label)}</div>
+      <div class="meta">${goldenHtml(c)} ${c.target_hospital_name ? ' → ' + esc(c.target_hospital_name) : ''}</div>
+      <div class="meta">${c.simulated ? '<span class="tag warn">SIMULATED INPUT</span> ' : ''}<span class="tag">${esc(c.location_method.replace('_', ' '))} ±${Math.round(c.accuracy_m)} m</span> ${c.trust_flag ? '<span class="tag red">low trust flag</span>' : ''}</div>
+      <div class="rules">${c.rules_fired.map((r) => `<span class="rchip">${esc(r)}</span>`).join('')}</div></div>`).join('')
+    : `<div class="empty"><b>No cases</b>No crash alarms are open.<br>Advance the clock, inject a scenario, or use Intake.</div>`;
+  const log = S.audit.length ? S.audit.slice(0, 10).map((a) => `<div class="log"><span class="tag ice">${esc(a.action)}</span><b>${esc(a.time)} ${esc(a.case_id)}</b><span>${esc(a.details)}</span></div>`).join('') : '';
+  const ops = S.operator_queue.length ? S.operator_queue.slice(-4).reverse().map((q) => `<div class="log"><span class="tag warn">OPERATOR</span><span>${esc(q.reason)}</span></div>`).join('') : '';
+  return `<div class="eyebrow">Cases</div>${cards}${ops ? `<div class="eyebrow">Needs a human</div>${ops}` : ''}${log ? `<div class="eyebrow">Audit log (simulated clock)</div>${log}` : ''}`;
 }
 
+const SEARCHY = new Set(['search_policy', 'evaluate_rules']);
 function trace() {
-  if (!S.investigations.length) return `<div class="empty"><b>No investigations yet</b>When a disruption appears the agent retrieves policies, reasons, and acts. Every step is recorded here.</div>`;
+  if (!S.investigations.length) return `<div class="empty"><b>No decisions yet</b>When an alarm arrives the engine merges it, triages it with decision tables and cites the rule that fired. Every step is recorded here.</div>`;
   return S.investigations.map((inv, idx) => {
     const risk = (inv.risk_level || '').toUpperCase();
     const steps = inv.steps.map((s, i) => {
-      const search = s.tool === 'search_policy', rej = s.observation && s.observation.status === 'error';
-      const cls = rej ? 'err' : (search || s.tool === 'get_shipment') ? '' : 'act';
+      const search = SEARCHY.has(s.tool), rej = s.observation && s.observation.status === 'error';
+      const cls = rej ? 'err' : (search || ['rule_fired', 'merge_case', 'flag_trust'].includes(s.tool)) ? '' : 'act';
       let ob = '';
       if (search) {
         const r = s.observation.results || [];
-        ob = `<div class="ob">Retrieved ${r.length} policies · ${esc(s.observation.backend)}</div><div class="chips">${r.map((h) => `<span class="chip" title="${esc(h.text)}">${esc(h.rule_id)} · ${h.score.toFixed(2)}</span>`).join('')}</div>`;
-      } else if (s.tool === 'finish') ob = `<div class="ob">${esc(s.args.summary || '')}</div>`;
-      else ob = `<div class="ob">${rej ? 'Rejected: ' + esc(s.observation.message) : 'Applied'}</div>`;
-      const delay = fresh && idx === 0 ? `style="animation-delay:${i * 110}ms"` : 'style="animation-duration:.01s"';
-      return `<div class="st ${cls}" ${delay}><div class="th">${esc(s.thought)}</div><code class="call">${esc(s.tool)}(${esc(JSON.stringify(s.args).slice(0, 150))})</code>${ob}</div>`;
+        ob = `<div class="ob">${r.length} rule${r.length === 1 ? '' : 's'} · ${esc(s.observation.backend || '')}</div><div class="chips">${r.map((h) => `<span class="chip" title="${esc(h.text)}">${esc(h.rule_id)}</span>`).join('')}</div>`;
+      } else if (s.tool === 'rule_fired') ob = `<div class="ob">Rule ${esc(s.args.rule_id)} · ${esc(s.args.table)}</div>`;
+      else if (s.tool === 'merge_case' || s.tool === 'flag_trust') ob = `<div class="ob">${esc(s.observation.result || 'noted')}</div>`;
+      else ob = `<div class="ob">${rej ? 'Rejected by guardrail: ' + esc(s.observation.message) : 'Applied'}</div>`;
+      const delay = fresh && idx === 0 ? `style="animation-delay:${i * 90}ms"` : 'style="animation-duration:.01s"';
+      const call = (search || s.tool === 'rule_fired' || s.tool === 'merge_case') ? '' : `<code class="call">${esc(s.tool)}(${esc(JSON.stringify(s.args).slice(0, 140))})</code>`;
+      return `<div class="st ${cls}" ${delay}><div class="th">${esc(s.thought)}</div>${call}${ob}</div>`;
     }).join('');
     return `<div class="inv"><div class="hd"><h3>${esc(inv.event.type)}</h3>
-      <span class="tag ${risk === 'LOW' ? 'ice' : risk === 'MEDIUM' ? 'warn' : 'red'}">${esc(inv.risk_level)}</span>
-      <span class="tag">${esc(inv.brain)}</span><span class="tag ice">${inv.actions.length} actions</span></div>
+      <span class="tag ${risk === 'MINOR' ? 'ice' : 'red'}">${esc(inv.risk_level)}</span>
+      <span class="tag">${esc(inv.clock)} · ${esc(inv.brain)}</span>${inv.simulated ? '<span class="tag warn">SIMULATED</span>' : ''}</div>
       <div class="summary">${esc(inv.summary)}</div><div class="tl">${steps}</div></div>${idx < S.investigations.length - 1 ? '<div class="eyebrow">Earlier</div>' : ''}`;
   }).join('');
 }
 
 async function policyPane(el) {
   el.innerHTML = `<div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(235,240,255,.5)" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" placeholder="Ask the knowledge base…" value="${esc(query)}" autocomplete="off"></div><div id="res"></div>`;
+    <input id="q" placeholder="Ask the protocol knowledge base…" value="${esc(query)}" autocomplete="off"></div><div id="res"></div>`;
   const input = $('#q'), res = $('#res');
   const run = async () => {
     query = input.value;
     const d = query.trim() ? await api('search', {query}) : await api('policies');
     const rows = query.trim() ? d.results : d.rules.map((r) => ({rule_id: r.id, text: r.text, score: null}));
-    res.innerHTML = `<div class="eyebrow">${query.trim() ? `Top matches · ${esc(d.backend)}` : 'All policies'}</div>` +
+    res.innerHTML = `<div class="eyebrow">${query.trim() ? `Top matches · ${esc(d.backend)}` : 'Protocol rules'}</div>` +
       rows.map((h) => `<div class="rule"><span class="id">${esc(h.rule_id)}</span><span>${esc(h.text)}</span>${h.score == null ? '' : `<span class="sc">${h.score.toFixed(2)}</span>`}</div>`).join('');
   };
   let t; input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 220); });
   run();
 }
 
-
-// ---------- location dashboard ----------
-const dash = {open: false, kind: null, name: null, data: null, sort: {key: 'current_eta', dir: 1}, status: 'all', mode: 'all', q: '', expanded: new Set()};
-const STATUS_LABEL = {IN_TRANSIT: 'In transit', AT_CHECKPOINT: 'At checkpoint', DELAYED: 'Delayed', DELIVERED: 'Delivered'};
-const fmtDT = (iso) => new Date(iso).toLocaleString([], {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false});
-function rel(iso, clock) {
-  const h = (new Date(iso) - new Date(clock)) / 36e5, a = Math.abs(h);
-  const t = a >= 48 ? `${Math.floor(a / 24)}d ${Math.round(a % 24)}h` : a >= 1 ? `${Math.floor(a)}h ${Math.round((a % 1) * 60)}m` : `${Math.round(a * 60)}m`;
-  return h >= 0 ? `in ${t}` : `${t} ago`;
-}
-const modeBadge = (m) => `<span class="mb m-${m}">${m.toUpperCase()}</span>`;
-const statusPill = (r) => `<span class="sp"><i style="background:${r.mitigated && r.status !== 'DELAYED' ? '#5EE0A0' : STATUS[r.status]}"></i>${r.mitigated && r.status !== 'DELAYED' ? 'Rerouted' : STATUS_LABEL[r.status]}</span>`;
-const short = (n) => String(n).split(',')[0];
-
-async function openNode(kind, name, doFly = true) {
-  tip.style.opacity = 0;
-  const same = dash.open && dash.name === name && dash.kind === kind;
-  const res = await api('node', {kind, name});
-  if (res.error) return;
-  if (!same) Object.assign(dash, {sort: {key: 'current_eta', dir: 1}, status: 'all', mode: 'all', q: '', expanded: new Set()});
-  Object.assign(dash, {open: true, kind, name, data: res});
-  if (doFly) { ctl.autoRotate = false; world.pointOfView({lat: res.node.lat, lng: res.node.lng, altitude: 0.9}, 1200); }
-  $('#dash').hidden = false;
-  renderDash();
-}
-const refreshDash = () => dash.open && openNode(dash.kind, dash.name, false);
+// ---------- case table (modal) ----------
+const dash = {open: false, status: 'all', q: '', expanded: new Set()};
+const clk = (iso) => iso.slice(11, 16);
+function openCases() { dash.open = true; $('#dash').hidden = false; renderDash(); }
 function closeDash() { dash.open = false; $('#dash').hidden = true; }
-
 function renderDash() {
-  const d = dash.data, n = d.node, k = d.kpis;
-  $('#dhead').innerHTML = `<div class="t"><div class="kind">${esc(n.kind === 'hub' ? n.type + ' hub' : 'City')} · ${n.lat.toFixed(2)}°, ${n.lng.toFixed(2)}°</div>
-      <h2>${esc(n.name)}</h2>
-      <div class="sub">${k.total} shipments touch this ${n.kind === 'hub' ? 'hub' : 'city'} · simulated time ${esc(fmtDT(d.clock))}</div>
-      ${d.nearby.length ? `<div class="near">${d.nearby.slice(0, 8).map((x) => `<button class="nchip" data-k="${x.kind}" data-n="${esc(x.name)}">${esc(x.kind === 'hub' ? x.name : short(x.name) + ' · city')}</button>`).join('')}</div>` : ''}</div>
-      <button class="xbtn" id="dash-x" aria-label="Close">×</button>`;
-  $('#dkpis').innerHTML = [
-    ['Shipments', k.total, ''], ['In transit', k.in_transit + k.at_checkpoint, ''], ['Delayed', k.delayed, k.delayed ? 'hot' : ''],
-    ['Rerouted by agent', k.rerouted, k.rerouted ? 'good' : ''], ['Delivered', k.delivered, ''],
-    ['On-time', k.on_time_pct + '%', k.on_time_pct >= 90 ? 'good' : 'hot'], ['Avg delay', k.avg_delay_h + ' h', ''], ['Freight km', k.km.toLocaleString(), ''],
-  ].map(([l, v, c]) => `<div class="dk ${c}"><div class="n">${v}</div><div class="l">${l}</div></div>`).join('');
-  $('#dinc').innerHTML = d.incidents.length ? `<div class="eyebrow">Incidents affecting this ${n.kind}</div><div class="dinc">` + d.incidents.map((e) => `
-      <div class="inc"><div class="row"><span class="sev" style="background:${SEV[e.severity]};box-shadow:0 0 12px ${SEV[e.severity]}"></span><h4>${esc(e.type)}</h4>
-        <span class="tag ${e.active ? 'warn' : ''}">${e.active ? `Active · clears in ${e.ticks_left}` : 'Cleared'}</span></div>
-      <p>${esc(e.description)}</p><div class="ids">${esc(e.location || e.region || '')} · ${e.affected_here} shipment${e.affected_here === 1 ? '' : 's'} here</div></div>`).join('') + '</div>'
-    : '<div class="eyebrow">Incidents</div><div class="nodata">No active or recent incidents affecting this location.</div>';
-  $('#dtools').innerHTML = `<label class="dsearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" placeholder="Search ID, cargo, carrier, city…" value="${esc(dash.q)}" autocomplete="off"></label>
-    <div class="grp" id="dstatus">${[['all', 'All'], ['delayed', 'Delayed'], ['rerouted', 'Rerouted'], ['transit', 'In transit'], ['delivered', 'Delivered']].map(([v, l]) => `<button data-v="${v}" class="${dash.status === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="grp" id="dmode">${['all', 'sea', 'air', 'rail', 'road'].map((v) => `<button data-v="${v}" class="${dash.mode === v ? 'on' : ''}">${v === 'all' ? 'All modes' : v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
-    <span class="cnt" id="dcnt"></span>`;
+  const cs = S.cases;
+  $('#dhead').innerHTML = `<div class="t"><div class="kind">Case table · one row per case · simulated clock ${esc(S.clock_hm)}</div><h2>Cases</h2><div class="sub">${cs.length} total · expand a row for the full timeline with the rule behind each step</div></div><button class="xbtn" id="dash-x" aria-label="Close">×</button>`;
+  const n = (f) => cs.filter(f).length;
+  $('#dkpis').innerHTML = [['Open', n((c) => ['provisional','confirmed'].includes(c.status)), ''], ['Provisional', n((c) => c.status === 'provisional'), ''], ['Confirmed', n((c) => c.status === 'confirmed'), ''],
+    ['Mass casualty', n((c) => c.severity === 'Mass casualty'), 'hot'], ['False alarms', n((c) => c.status === 'false_alarm'), ''], ['Closed', n((c) => c.status === 'closed'), '']]
+    .map(([l, v, c]) => `<div class="dk ${c}"><div class="n">${v}</div><div class="l">${l}</div></div>`).join('');
+  $('#dtools').innerHTML = `<label class="dsearch"><input id="dq" placeholder="Search case, rule, hospital…" value="${esc(dash.q)}" autocomplete="off"></label>
+    <div class="grp" id="dstatus">${[['all','All'],['provisional','Provisional'],['confirmed','Confirmed'],['false_alarm','False alarm'],['closed','Closed']].map(([v, l]) => `<button data-v="${v}" class="${dash.status === v ? 'on' : ''}">${l}</button>`).join('')}</div><span class="cnt" id="dcnt"></span>`;
   renderTable();
 }
-
-function visibleRows() {
-  const q = dash.q.trim().toLowerCase();
-  let rows = dash.data.shipments.filter((r) => {
-    if (dash.status === 'delayed' && r.status !== 'DELAYED') return false;
-    if (dash.status === 'rerouted' && !r.mitigated) return false;
-    if (dash.status === 'transit' && !['IN_TRANSIT', 'AT_CHECKPOINT'].includes(r.status)) return false;
-    if (dash.status === 'delivered' && r.status !== 'DELIVERED') return false;
-    if (dash.mode !== 'all' && r.mode !== dash.mode) return false;
-    return !q || `${r.shipment_id} ${r.cargo} ${r.carrier} ${r.origin} ${r.destination} ${r.warehouse_checkpoint} ${r.mode}`.toLowerCase().includes(q);
-  });
-  const {key, dir} = dash.sort;
-  rows = [...rows].sort((a, b) => {
-    const x = key === 'route' ? a.origin + a.destination : a[key], y = key === 'route' ? b.origin + b.destination : b[key];
-    return (x > y ? 1 : x < y ? -1 : 0) * dir;
-  });
-  return rows;
-}
-
 function renderTable() {
-  const rows = visibleRows(), clock = dash.data.clock;
-  const cols = [['shipment_id', 'Shipment'], ['cargo', 'Cargo'], ['route', 'Route'], ['mode', 'Mode'], ['carrier', 'Carrier'], ['status', 'Status'],
-    ['shipped_at', 'Shipped'], ['current_eta', 'ETA'], ['delay_h', 'vs plan'], ['progress', 'Progress'], ['incident_ids', 'Incident']];
-  const head = cols.map(([k, l]) => `<th data-k="${k}" class="${dash.sort.key === k ? 'sorted' : ''}">${l}${dash.sort.key === k ? (dash.sort.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('');
-  const body = rows.map((r) => {
-    const open = dash.expanded.has(r.shipment_id), late = r.delay_h > 0;
-    const inc = r.incident_ids.length ? `<span class="tag red">${esc(r.incident_ids.length > 1 ? r.incident_ids.length + ' active' : (dash.data.incidents.find((e) => e.event_id === r.incident_ids[0]) || {type: 'Active'}).type)}</span>` : r.history.length ? '<span class="tag">History</span>' : '<span class="delta ok">—</span>';
-    return `<tr class="row ${open ? 'open' : ''}" data-id="${r.shipment_id}"><td class="id">${esc(r.shipment_id)}</td><td>${esc(r.cargo)}</td>
-      <td class="route">${esc(short(r.origin))} → ${esc(short(r.destination))}<small>via ${esc(r.warehouse_checkpoint)}</small></td><td>${modeBadge(r.mode)}</td>
-      <td class="m">${esc(r.carrier)}</td><td>${statusPill(r)}</td><td class="m">${esc(fmtDT(r.shipped_at))}</td>
-      <td>${esc(fmtDT(r.current_eta))}<small style="display:block;color:var(--fg3);font-size:.68rem">${r.status === 'DELIVERED' ? 'delivered' : esc(rel(r.current_eta, clock))}</small></td>
-      <td><span class="delta ${late ? 'late' : 'ok'}">${late ? '+' + r.delay_h + ' h' : 'on plan'}</span></td>
-      <td><span class="pbar ${late ? 'late' : ''}"><b style="width:${Math.round(r.progress * 100)}%"></b></span> <span class="delta ok">${Math.round(r.progress * 100)}%</span></td><td>${inc}</td></tr>${open ? `<tr class="xrow"><td colspan="11">${detail(r, clock)}</td></tr>` : ''}`;
+  const q = dash.q.trim().toLowerCase();
+  const rows = S.cases.filter((c) => (dash.status === 'all' || c.status === dash.status) && (!q || `${c.case_id} ${c.rules_fired.join(' ')} ${c.target_hospital_name || ''} ${c.crash_type}`.toLowerCase().includes(q)));
+  const head = ['Case', 'Status', 'Severity', 'Crash', 'Location', 'Cas.', 'Sources', 'Rules fired', 'Hospital', 'Crash→care', 'Units'].map((h) => `<th>${h}</th>`).join('');
+  const body = rows.map((c) => {
+    const open = dash.expanded.has(c.case_id);
+    const tl = open ? `<tr class="xrow"><td colspan="11"><div class="tlwrap">${c.timeline.map((t) => `<div class="tlrow"><b>${esc(clk(t.t))}</b><span>${esc(t.text)}${t.rule ? `<em>${esc(t.rule)}</em>` : ''}</span></div>`).join('')}</div></td></tr>` : '';
+    return `<tr class="row ${open ? 'open' : ''}" data-id="${c.case_id}"><td class="id">${esc(c.case_id)}</td><td>${c.provisional ? '<span class="tag badge-prov">PROVISIONAL</span>' : esc(STAT_LABEL[c.status])}${c.possible_duplicate ? ' <span class="tag warn">dup?</span>' : ''}</td>
+      <td>${esc(c.severity)}</td><td>${esc(c.crash_type.replace('_', ' '))}</td><td>km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}<small style="display:block;color:var(--fg3)">${esc(c.digipin)}</small></td>
+      <td>${c.casualties_reported}</td><td>${esc(c.sources_label)}</td><td>${c.rules_fired.map((r) => `<span class="rchip">${esc(r)}</span>`).join(' ')}</td>
+      <td>${esc(c.target_hospital_name || '–')}</td><td>${c.golden_hour.crash_to_care == null ? (c.golden_clock_running ? Math.round(c.golden_clock_min) + ' min …' : '–') : Math.round(c.golden_hour.crash_to_care) + ' min'}</td><td class="m">${esc(c.assigned_units.join(', '))}</td></tr>${tl}`;
   }).join('');
-  $('#dtable').innerHTML = rows.length ? `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` : '<div class="empty"><b>No shipments match</b>Try a different filter or search.</div>';
-  $('#dcnt').textContent = `${rows.length} of ${dash.data.shipments.length}`;
+  $('#dtable').innerHTML = rows.length ? `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` : '<div class="empty"><b>No cases</b>Inject a scenario or post a call from Intake.</div>';
+  $('#dcnt').textContent = `${rows.length} of ${S.cases.length}`;
 }
-
-function detail(r, clock) {
-  const stops = [r.legs[0].from, ...r.legs.map((l) => l.to)], total = r.km || 1, pos = r.progress * total;
-  let acc = 0, nowLeg = -1;
-  r.legs.forEach((l, i) => { if (nowLeg < 0 && acc + l.km >= pos) nowLeg = i; acc += l.km; });
-  let cum = 0;
-  const route = stops.map((st, i) => {
-    const done = i === 0 || cum <= pos + 1;
-    const html = `<div class="stop ${done ? 'done' : ''}">${esc(st)}<small>${i === 0 ? 'origin' : i === stops.length - 1 ? 'destination' : 'checkpoint'}</small></div>`;
-    const leg = r.legs[i];
-    const legHtml = leg ? `<div class="legrow">${modeBadge(leg.mode)}<span>${leg.km.toLocaleString()} km</span>${i === nowLeg && r.status !== 'DELIVERED' ? `<span class="now">Now · ${Math.round(r.progress * 100)}% of journey</span>` : ''}</div>` : '';
-    cum += leg ? leg.km : 0;
-    return html + legHtml;
-  }).join('');
-  const hist = r.history.length ? r.history.map((h) => `<div class="hi"><b><span class="sev" style="background:${SEV[h.severity]}"></span>${esc(h.event)}<span class="tag ${h.active ? 'warn' : ''}" style="margin-left:auto">${h.active ? 'Active' : 'Cleared'}</span></b>
-      <div>${h.actions.length ? h.actions.map((a) => `<span class="tag ice">${esc(a.action)}</span> ${esc(a.details)}`).join('<br>') : 'Monitored; no action needed on this shipment.'}</div></div>`).join('')
-    : '<div class="nodata">No incidents recorded for this shipment.</div>';
-  const remaining = r.status === 'DELIVERED' ? 'Delivered' : rel(r.current_eta, clock);
-  return `<div class="xd"><div><h5>Route taken · ${r.km.toLocaleString()} km</h5><div class="stops">${route}</div></div>
-    <div><h5>Timing</h5><div class="tgrid"><span>Shipped</span><span>${esc(fmtDT(r.shipped_at))}</span><span>Planned ETA</span><span>${esc(fmtDT(r.planned_eta))}</span>
-      <span>Current ETA</span><span>${esc(fmtDT(r.current_eta))}</span><span>Remaining</span><span>${esc(remaining)}</span><span>Delay vs plan</span><span>${r.delay_h > 0 ? '+' + r.delay_h + ' h' : 'none'}</span>
-      <span>SLA</span><span>${r.sla_hours} h</span><span>Priority</span><span>${r.priority ? 'P' + r.priority : 'Standard'}</span><span>Carrier</span><span>${esc(r.carrier)}</span></div></div>
-    <div><h5>Incidents &amp; agent actions</h5><div class="hist">${hist}</div></div></div>`;
-}
-
 $('#dash').addEventListener('click', (e) => {
   if (e.target.id === 'scrim' || e.target.closest('#dash-x')) return closeDash();
-  const chip = e.target.closest('.nchip'); if (chip) return openNode(chip.dataset.k, chip.dataset.n);
-  const th = e.target.closest('th[data-k]');
-  if (th) { const k = th.dataset.k; dash.sort = {key: k, dir: dash.sort.key === k ? -dash.sort.dir : 1}; return renderTable(); }
   const gs = e.target.closest('#dstatus button'); if (gs) { dash.status = gs.dataset.v; return renderDash(); }
-  const gm = e.target.closest('#dmode button'); if (gm) { dash.mode = gm.dataset.v; return renderDash(); }
-  const row = e.target.closest('tr.row');
-  if (row) {
-    const id = row.dataset.id, opening = !dash.expanded.has(id);
-    opening ? dash.expanded.add(id) : dash.expanded.delete(id); renderTable();
-    if (opening) document.querySelector(`tr.row[data-id="${id}"]`)?.scrollIntoView({block: 'start', behavior: 'smooth'});
-  }
+  const row = e.target.closest('tr.row'); if (row) { const id = row.dataset.id; dash.expanded.has(id) ? dash.expanded.delete(id) : dash.expanded.add(id); renderTable(); }
 });
 $('#dash').addEventListener('input', (e) => { if (e.target.id === 'dq') { dash.q = e.target.value; renderTable(); } });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && dash.open) closeDash(); });
+
+// ---------- operator intake ----------
+const opts = (el, list) => { $(el).innerHTML = list.map((v) => `<option value="${v}">${v.replace('_', ' ')}</option>`).join(''); };
+opts('#f-type', CRASH); ['#f-trapped', '#f-fire', '#f-unresp', '#f-walk'].forEach((s) => opts(s, ['unknown', 'yes', 'no']));
+const openIntake = () => { $('#intake').hidden = false; };
+const closeIntake = () => { $('#intake').hidden = true; };
+$('#btn-intake').onclick = openIntake; $('#intake-x').onclick = closeIntake; $('#iscrim').onclick = closeIntake;
+$('#f-parse').onclick = async () => {
+  const r = await api('parse', {free_text: $('#f-text').value});
+  $('#f-parse-note').textContent = `${ENGINE_LABEL[r.backend] || r.backend}: ${r.note}`;
+  const f = r.fields || {};
+  if (f.crash_type) $('#f-type').value = f.crash_type;
+  if (typeof f.casualties_reported === 'number') $('#f-cas').value = f.casualties_reported;
+  if (f.vehicles && f.vehicles.length) $('#f-veh').value = f.vehicles.join(', ');
+  if (f.trapped) $('#f-trapped').value = f.trapped; if (f.fire) $('#f-fire').value = f.fire; if (f.unresponsive) $('#f-unresp').value = f.unresponsive; if (f.all_walking) $('#f-walk').value = f.all_walking;
+};
+$('#iform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {source: 'call_ticket', location: {method: 'operator_chainage', chainage_km: Number($('#f-km').value), carriageway: $('#f-cw').value || null, accuracy_m: 500},
+    payload: {crash_type: $('#f-type').value, vehicles: $('#f-veh').value.split(',').map((s) => s.trim()).filter(Boolean), casualties_reported: Number($('#f-cas').value),
+      trapped: $('#f-trapped').value, fire: $('#f-fire').value, unresponsive: $('#f-unresp').value, all_walking: $('#f-walk').value, operator_id: 'op-ui', free_text: $('#f-text').value || undefined}};
+  const r = await fetch('/api/events', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json();
+  if (!r.ok) { $('#f-result').textContent = 'Rejected: ' + JSON.stringify(d.detail).slice(0, 120); return; }
+  $('#f-result').textContent = `${d.merged ? 'Merged into' : 'Opened'} ${d.case_id} · ${d.severity} · rules ${d.rules_fired.join(', ') || '–'}`;
+  S = d.state; tab = 'trace'; fresh = true; render(); const c = S.cases.find((x) => x.case_id === d.case_id); if (c) fly(c.lat, c.lon, 0.03);
+});
 
 // ---------- events ----------
-$('#layers').addEventListener('click', (e) => {
+$('#layers').addEventListener('click', async (e) => {
   const b = e.target.closest('.chipbtn'); if (!b) return;
   layers[b.dataset.k] = !layers[b.dataset.k];
   try { localStorage.setItem(STORE, JSON.stringify(layers)); } catch {}
-  paintLayers(); paintArcs();
+  if (b.dataset.k === 'coverage' && layers.coverage && !covAsked) { covAsked = true; covData = await api('coverage'); }
+  render();
 });
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; render(); } });
 $('#pane').addEventListener('click', (e) => { const c = e.target.closest('[data-fly]'); if (c) { const [la, ln] = c.dataset.fly.split(',').map(Number); fly(la, ln); } });
 $('#btn-tick').onclick = () => act('tick', {});
-$('#btn-inject').onclick = () => { if (picked) act('inject', {event_id: picked}); };
+$('#btn-inject').onclick = () => { if (picked) act('inject', {scenario_id: picked}); };
+$('#btn-cases').onclick = openCases;
 
-// ---------- scenario picker (compact, searchable) ----------
 function paintMenu() {
   const cur = S.scenarios.find((e) => e.event_id === picked);
-  $('#pick-label').textContent = cur ? `${cur.type} · ${cur.location}` : 'No scenarios left';
+  $('#pick-label').textContent = cur ? `${cur.event_id} · ${cur.type}` : 'No scenarios left';
   const q = $('#msearch').value.trim().toLowerCase();
-  const rows = S.scenarios.filter((e) => `${e.type} ${e.region} ${e.location} ${e.severity}`.toLowerCase().includes(q));
-  $('#mlist').innerHTML = rows.length ? rows.map((e) => `<button class="mi ${e.event_id === picked ? 'on' : ''}" data-id="${e.event_id}">
-      <span class="sev" style="background:${SEV[e.severity]}"></span><span class="mt">${esc(e.type)}</span><span class="mr">${esc(e.location)}</span></button>`).join('')
+  const rows = S.scenarios.filter((e) => `${e.type} ${e.region} ${e.location}`.toLowerCase().includes(q));
+  $('#mlist').innerHTML = rows.length ? rows.map((e) => `<button class="mi ${e.event_id === picked ? 'on' : ''}" data-id="${e.event_id}" title="${esc(e.summary)}">
+      <span class="sev" style="background:#FF5C4D"></span><span class="mt">${esc(e.event_id)} · ${esc(e.type)}</span><span class="mr">${esc(e.location)}</span></button>`).join('')
     : '<div class="mnone">No matches</div>';
 }
 const menu = $('#menu');
 const closeMenu = () => { menu.hidden = true; };
-$('#pick-btn').onclick = (e) => {
-  e.stopPropagation();
-  menu.hidden = !menu.hidden;
-  if (!menu.hidden) { $('#msearch').value = ''; paintMenu(); $('#msearch').focus(); }
-};
+$('#pick-btn').onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; if (!menu.hidden) { $('#msearch').value = ''; paintMenu(); $('#msearch').focus(); } };
 $('#msearch').addEventListener('input', paintMenu);
-$('#msearch').addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeMenu();
-  if (e.key === 'Enter') { const f = $('#mlist .mi'); if (f) f.click(); }
-});
-$('#mlist').addEventListener('click', (e) => {
-  const b = e.target.closest('.mi'); if (!b) return;
-  picked = b.dataset.id; closeMenu(); paintMenu();
-});
+$('#msearch').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); if (e.key === 'Enter') { const f = $('#mlist .mi'); if (f) f.click(); } });
+$('#mlist').addEventListener('click', (e) => { const b = e.target.closest('.mi'); if (!b) return; picked = b.dataset.id; closeMenu(); paintMenu(); });
 menu.addEventListener('click', (e) => e.stopPropagation());
 document.addEventListener('click', closeMenu);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (dash.open) closeDash(); closeIntake(); } });
 let auto = null;
 $('#btn-auto').onclick = () => {
-  if (auto) { clearInterval(auto); auto = null; } else { auto = setInterval(() => { if (!busy) act('tick', {}); }, 6000); if (!busy) act('tick', {}); }
+  if (auto) { clearInterval(auto); auto = null; } else { auto = setInterval(() => { if (!busy) act('tick', {}); }, 1000); if (!busy) act('tick', {}); }  // Auto = 1 tick (1 simulated minute) per second
   $('#btn-auto').classList.toggle('on', !!auto);
   $('#btn-auto').textContent = auto ? 'Auto · on' : 'Auto';
 };

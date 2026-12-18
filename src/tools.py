@@ -1,56 +1,43 @@
 """
-LogiFlow Sentinel - agent tools.
+Crash-response tools. Same pattern as LogiFlow Sentinel's Toolbox: every tool call has a real effect on
+the live simulation state, is guardrailed, and is written to an audit log.
 
-A ``Toolbox`` wraps the live simulation state so every tool call has a real
-effect on the shipments the dashboard renders, and enforces the operational
-guardrails (delivered shipments are immutable, struck carriers are off-limits,
-hubs and carriers must exist).
+Tools: dispatch_unit, alert_volunteers, select_hospital, prealert_hospital, request_corridor,
+notify_caller (logged only, no real SMS), escalate_to_operator, plus release_unit (frees a unit).
+
+Guardrails
+  * a unit cannot be dispatched twice (it must be free)
+  * a hospital must exist and meet the case's need, unless the decision is E3 stabilise-and-transfer
+  * a closed (or false-alarm) case cannot be changed
+Audit-log times come from the simulation clock, never the wall clock, so runs are reproducible.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, Callable, Dict, List, Literal
+from typing import Any, Callable, Dict
 
-from langchain_core.tools import tool
+from . import config, corridor
+from .engine.hospital import capability_known, meets
 
-from .geo import HUBS, hub_accepts
-
-# Which transport modes each carrier can legally handle
-CARRIER_MODES = {
-    "FastLine Express": {"road", "air"},
-    "Global Logistics": {"road", "sea"},
-    "Speedy Haul": {"road"},
-    "RouteMasters": {"road", "rail"},
-    "TransOcean Freight": {"sea"},
-    "Pacific Bridge Lines": {"sea"},
-    "AeroLink Cargo": {"air"},
-    "EuroRail Cargo": {"rail", "road"},
-    "SilkRoad Logistics": {"rail", "sea", "road"},
-    "Bharat Freightways": {"road"},
-    "IndiaLink Logistics": {"road", "rail"},
-    "Coastal Lines India": {"sea"},
-    "SkyBridge Air Cargo": {"air"},
-}
-CARRIERS = list(CARRIER_MODES)
 
 class Toolbox:
-    """Executes tool calls against the simulator state."""
+    """Executes tool calls against a ``CrashSimulator`` (duck-typed: units, hospitals, cases, now, board...)."""
 
-    def __init__(self, shipments: List[Dict[str, Any]], active_events: List[Dict[str, Any]], kb) -> None:
-        self._shipments = {s["shipment_id"]: s for s in shipments}
-        self._events = active_events
-        self._kb = kb
-        self.audit_log: List[Dict[str, Any]] = []
+    def __init__(self, sim) -> None:
+        self.sim = sim
+        self.audit_log: list = []
         self._registry: Dict[str, Callable[..., Dict[str, Any]]] = {
-            "search_policy": self.search_policy,
-            "get_shipment": self.get_shipment,
-            "reroute_shipment": self.reroute_shipment,
-            "reassign_carrier": self.reassign_carrier,
-            "prioritize_shipment": self.prioritize_shipment,
+            "dispatch_unit": self.dispatch_unit,
+            "alert_volunteers": self.alert_volunteers,
+            "select_hospital": self.select_hospital,
+            "prealert_hospital": self.prealert_hospital,
+            "request_corridor": self.request_corridor,
+            "notify_caller": self.notify_caller,
             "escalate_to_operator": self.escalate_to_operator,
+            "release_unit": self.release_unit,
         }
 
+    # ------------------------------------------------------------------
     def call(self, name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         fn = self._registry.get(name)
         if fn is None:
@@ -60,133 +47,112 @@ class Toolbox:
         except TypeError as exc:
             return {"status": "error", "message": f"Bad arguments: {exc}"}
 
-    # -- read-only tools -------------------------------------------------
-    def search_policy(self, query: str) -> Dict[str, Any]:
-        hits = self._kb.retrieve(query, top_k=4)
-        return {
-            "status": "success",
-            "backend": self._kb.backend,
-            "results": [h.to_dict() for h in hits],
-        }
+    def _record(self, case_id: str, action: str, details: str, rule: str | None = None) -> None:
+        self.audit_log.insert(0, {"time": config.sim_time(self.sim.now).strftime("%H:%M"), "minute": self.sim.now,
+                                  "case_id": case_id, "action": action, "details": details, "rule": rule})
 
-    def get_shipment(self, shipment_id: str) -> Dict[str, Any]:
-        shipment = self._shipments.get(shipment_id)
-        if shipment is None:
-            return {"status": "error", "message": f"Shipment {shipment_id} not found"}
-        return {"status": "success", "shipment": dict(shipment)}
+    def _open_case(self, case_id: str, allow_false_alarm: bool = False):
+        case = self.sim.case(case_id)
+        if case is None:
+            return None, {"status": "error", "message": f"Case {case_id} not found"}
+        if case.status == "closed" or (case.status == "false_alarm" and not allow_false_alarm):
+            return None, {"status": "error", "message": f"Case {case_id} is {case.status} and cannot be changed"}
+        return case, None
 
-    # -- mutating tools --------------------------------------------------
-    def _guard(self, shipment_id: str):
-        shipment = self._shipments.get(shipment_id)
-        if shipment is None:
-            return None, {"status": "error", "message": f"Shipment {shipment_id} not found"}
-        if shipment.get("status") == "DELIVERED":
-            return None, {"status": "error", "message": "Shipment already delivered"}
-        return shipment, None
-
-    def _record(self, shipment_id: str, action: str, details: str) -> None:
-        self.audit_log.append({
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "shipment_id": shipment_id,
-            "action": action,
-            "details": details,
-        })
-
-    def _struck_carriers(self) -> set:
-        """Carriers that cannot take work: on strike, in rail/driver dispute, or insolvent."""
-        out = set()
-        for e in self._events:
-            if e.get("carrier"):
-                out.add(e["carrier"])
-            elif e.get("type") == "Carrier Strike":
-                out.update(c for c in CARRIERS if c.lower() in e.get("description", "").lower())
-        return out
-
-    def reroute_shipment(self, shipment_id: str, new_hub: str) -> Dict[str, Any]:
-        shipment, err = self._guard(shipment_id)
+    # ------------------------------------------------------------------ tools
+    def dispatch_unit(self, unit_id: str, case_id: str, eta_min: float = 0.0, replaces: str | None = None) -> Dict[str, Any]:
+        case, err = self._open_case(case_id)
         if err:
             return err
-        if new_hub not in HUBS:
-            return {"status": "error", "message": f"Unknown hub '{new_hub}'. Valid: {', '.join(HUBS)}"}
-        mode = shipment.get("mode", "road")
-        if not hub_accepts(mode, new_hub):
-            return {"status": "error", "message": f"{new_hub} cannot handle {mode} freight"}
-        old = shipment["warehouse_checkpoint"]
-        shipment.update(warehouse_checkpoint=new_hub, status="IN_TRANSIT", mitigated=True)
-        self._record(shipment_id, "REROUTE", f"{old} → {new_hub}")
-        return {"status": "success", "shipment_id": shipment_id, "from": old, "to": new_hub}
+        unit = self.sim.unit(unit_id)
+        if unit is None:
+            return {"status": "error", "message": f"Unit {unit_id} not found"}
+        if unit.status not in ("available", "returning") or unit.case_id is not None:
+            return {"status": "error", "message": f"{unit_id} is {unit.status}"
+                    + (f" on {unit.case_id}" if unit.case_id else "") + " and cannot be dispatched twice"}
+        night = self.sim.night
+        legs = corridor.unit_route_to_scene(unit, case.chainage_km, case.carriageway, night)
+        delay = unit.activation_delay_min if (unit.backup_108 and unit.status == "available") else 0.0  # ASSUMED 108 activation delay
+        unit.status, unit.case_id = "dispatched", case_id
+        unit.legs, unit.leg_started_min = legs, self.sim.now + delay
+        unit.phase_done_min = self.sim.now + delay + corridor.legs_minutes(legs)
+        eta = delay + corridor.legs_minutes(legs)
+        self._record(case_id, "DISPATCH", f"{unit.name}: ETA {eta:.1f} min" + (f" (replaces {replaces})" if replaces else ""),
+                     "E1" if replaces else None)
+        return {"status": "success", "unit_id": unit_id, "eta_min": round(eta, 1), "legs": len(legs)}
 
-    def reassign_carrier(self, shipment_id: str, new_carrier: str) -> Dict[str, Any]:
-        shipment, err = self._guard(shipment_id)
+    def release_unit(self, unit_id: str, case_id: str) -> Dict[str, Any]:
+        unit = self.sim.unit(unit_id)
+        if unit is None:
+            return {"status": "error", "message": f"Unit {unit_id} not found"}
+        if unit.case_id != case_id:
+            return {"status": "error", "message": f"{unit_id} is not assigned to {case_id}"}
+        self.sim.send_home(unit)
+        self._record(case_id, "RELEASE", f"{unit.name} released")
+        return {"status": "success", "unit_id": unit_id}
+
+    def alert_volunteers(self, case_id: str, chainage_km: float, carriageway: str, radius_km: float = 5) -> Dict[str, Any]:
+        case, err = self._open_case(case_id)
         if err:
             return err
-        if new_carrier not in CARRIERS:
-            return {"status": "error", "message": f"Unknown carrier '{new_carrier}'. Valid: {', '.join(CARRIERS)}"}
-        if new_carrier in self._struck_carriers():
-            return {"status": "error", "message": f"{new_carrier} is currently unavailable (strike/insolvency)"}
-        mode = shipment.get("mode", "road")
-        if mode not in CARRIER_MODES[new_carrier]:
-            return {"status": "error", "message": f"{new_carrier} cannot carry {mode} freight"}
-        old = shipment["carrier"]
-        shipment.update(carrier=new_carrier, status="IN_TRANSIT", mitigated=True)
-        self._record(shipment_id, "REASSIGN", f"{old} → {new_carrier}")
-        return {"status": "success", "shipment_id": shipment_id, "from": old, "to": new_carrier}
+        self.sim.volunteer_alerts.append({"case_id": case_id, "chainage_km": chainage_km, "carriageway": carriageway,
+                                          "radius_km": radius_km, "minute": self.sim.now, "simulated": True})
+        self._record(case_id, "VOLUNTEERS", f"volunteers within {radius_km:.0f} km ahead of km {chainage_km:.1f} alerted (simulated; Good Samaritan limits apply)", "E2")
+        return {"status": "success", "radius_km": radius_km}
 
-    def prioritize_shipment(self, shipment_id: str, priority: int) -> Dict[str, Any]:
-        shipment, err = self._guard(shipment_id)
+    def select_hospital(self, case_id: str, hospital_id: str, e3: bool = False, eta_min: float = 0.0) -> Dict[str, Any]:
+        case, err = self._open_case(case_id)
         if err:
             return err
-        if not 1 <= int(priority) <= 5:
-            return {"status": "error", "message": "Priority must be between 1 and 5"}
-        shipment["priority"] = int(priority)
-        self._record(shipment_id, "PRIORITIZE", f"Priority set to P{int(priority)}")
-        return {"status": "success", "shipment_id": shipment_id, "priority": int(priority)}
+        h = self.sim.hospital(hospital_id)
+        if h is None:
+            return {"status": "error", "message": f"Hospital {hospital_id} not found"}
+        if not e3:
+            if not capability_known(h, self.sim.now):
+                return {"status": "error", "message": f"{h.name}: capability data older than {config.CAPABILITY_STALE_H:.0f} h counts as unknown"}
+            if not meets(h, case.needs):
+                missing = [n for n in case.needs if not getattr(h, n, False)]
+                return {"status": "error", "message": f"{h.name} does not meet the need (missing {', '.join(missing) or 'online status'})"}
+        self._record(case_id, "HOSPITAL", f"target {h.name}" + (" (E3 stabilise-and-transfer)" if e3 else f", ETA {eta_min:.1f} min"), "E3" if e3 else None)
+        return {"status": "success", "hospital_id": hospital_id, "name": h.name, "e3": e3}
 
-    def escalate_to_operator(self, shipment_id: str, reason: str) -> Dict[str, Any]:
-        if shipment_id not in self._shipments:
-            return {"status": "error", "message": f"Shipment {shipment_id} not found"}
+    def prealert_hospital(self, case_id: str, hospital_id: str, profile: str = "") -> Dict[str, Any]:
+        case, err = self._open_case(case_id)
+        if err:
+            return err
+        h = self.sim.hospital(hospital_id)
+        if h is None:
+            return {"status": "error", "message": f"Hospital {hospital_id} not found"}
+        self.sim.board.setdefault(hospital_id, []).append({
+            "case_id": case_id, "profile": profile, "prealert_min": self.sim.now, "acked_min": None, "arrived_min": None,
+            "status": "pending", "simulated": True})
+        self._record(case_id, "PREALERT", f"{h.name} pre-alerted: {profile}")
+        return {"status": "success", "hospital_id": hospital_id}
+
+    def request_corridor(self, case_id: str, chainage_km: float, carriageway: str) -> Dict[str, Any]:
+        case, err = self._open_case(case_id)
+        if err:
+            return err
+        self.sim.corridor_requests.append({"case_id": case_id, "chainage_km": chainage_km, "carriageway": carriageway, "minute": self.sim.now})
+        self._record(case_id, "CORRIDOR", f"traffic control asked to keep the {carriageway.replace('_', ' ')} lane clear near km {chainage_km:.1f} (logged only)")
+        return {"status": "success"}
+
+    def notify_caller(self, case_id: str, message: str) -> Dict[str, Any]:
+        case, err = self._open_case(case_id)
+        if err:
+            return err
+        if not message.strip():
+            return {"status": "error", "message": "Message cannot be empty"}
+        self.sim.notifications.append({"case_id": case_id, "message": message, "minute": self.sim.now, "logged_only": True})
+        self._record(case_id, "NOTIFY", f"caller message (logged only, no SMS sent): {message}")
+        return {"status": "success", "sent": False, "logged_only": True}
+
+    def escalate_to_operator(self, case_id: str, reason: str) -> Dict[str, Any]:
+        case, err = self._open_case(case_id, allow_false_alarm=True)
+        if err:
+            return err
         if not reason.strip():
             return {"status": "error", "message": "Escalation reason cannot be empty"}
-        self._shipments[shipment_id]["escalated"] = True
-        self._record(shipment_id, "ESCALATE", reason)
-        return {"status": "success", "shipment_id": shipment_id, "operator_notified": True}
-
-
-def build_tools(box: Toolbox) -> list:
-    """Expose a Toolbox as LangChain tools (schemas are derived from the signatures)."""
-
-    @tool
-    def search_policy(query: str) -> Dict[str, Any]:
-        """Semantic search over the operational policy knowledge base. Use it to find the rules governing a situation."""
-        return box.search_policy(query)
-
-    @tool
-    def get_shipment(shipment_id: str) -> Dict[str, Any]:
-        """Fetch current details (status, carrier, hub, SLA, priority) for one shipment."""
-        return box.get_shipment(shipment_id)
-
-    @tool(description="Reroute a shipment via a different hub. Valid hubs: " + ", ".join(HUBS) + ".")
-    def reroute_shipment(shipment_id: str, new_hub: str) -> Dict[str, Any]:
-        return box.reroute_shipment(shipment_id, new_hub)
-
-    @tool(description="Move a shipment to another carrier. Valid carriers: " + ", ".join(CARRIERS) + ".")
-    def reassign_carrier(shipment_id: str, new_carrier: str) -> Dict[str, Any]:
-        return box.reassign_carrier(shipment_id, new_carrier)
-
-    @tool
-    def prioritize_shipment(shipment_id: str, priority: int) -> Dict[str, Any]:
-        """Set operational priority from 1 (highest) to 5 (lowest)."""
-        return box.prioritize_shipment(shipment_id, priority)
-
-    @tool
-    def escalate_to_operator(shipment_id: str, reason: str) -> Dict[str, Any]:
-        """Hand a case to a human operator when no policy-compliant automatic fix exists."""
-        return box.escalate_to_operator(shipment_id, reason)
-
-    @tool
-    def finish(summary: str, risk_level: Literal["Low", "Medium", "High", "Critical"]) -> Dict[str, Any]:
-        """End the investigation once every affected shipment is handled, with a short summary and overall risk level."""
-        return {"status": "success", "summary": summary, "risk_level": risk_level}
-
-    return [search_policy, get_shipment, reroute_shipment, reassign_carrier,
-            prioritize_shipment, escalate_to_operator, finish]
+        self.sim.operator_queue.append({"case_id": case_id, "reason": reason, "minute": self.sim.now})
+        self._record(case_id, "ESCALATE", reason)
+        return {"status": "success", "operator_notified": True}

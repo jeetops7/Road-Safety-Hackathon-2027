@@ -1,0 +1,271 @@
+{
+ "_note": "SIMULATED INPUT. Four minute-by-minute scripts. Chainages, units, delays and who says what are all ASSUMED stand-ins for real alarm feeds. t is minutes after injection.",
+ "scenarios": [
+  {
+   "id": "S1",
+   "title": "Night head-on, driver trapped",
+   "summary": "A 1033 call reports a head-on crash with a trapped driver; a second call 3 min later (a different caller, more precise location) must merge into the same case.",
+   "stretch": "Khopoli exit - Lonavala ghat",
+   "at": {
+    "chainage_km": 52.0,
+    "carriageway": "pune_bound"
+   },
+   "exercises": [
+    "M1",
+    "T2",
+    "T5",
+    "H2",
+    "H1",
+    "E2",
+    "P5"
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "event": {
+      "source": "call_ticket",
+      "method": "operator_chainage",
+      "accuracy_m": 500,
+      "payload": {
+       "crash_type": "head_on",
+       "vehicles": [
+        "car",
+        "truck"
+       ],
+       "casualties_reported": 2,
+       "trapped": "yes",
+       "fire": "no",
+       "unresponsive": "unknown",
+       "operator_id": "op-07",
+       "free_text": "Do gaadi samne se takrayi, ek driver gaadi mein phasa hai, km 52 ke paas"
+      }
+     }
+    },
+    {
+     "t": 3,
+     "event": {
+      "source": "call_ticket",
+      "method": "android_els",
+      "accuracy_m": 50,
+      "offset_km": 0.4,
+      "payload": {
+       "crash_type": "head_on",
+       "vehicles": [
+        "car",
+        "truck"
+       ],
+       "casualties_reported": 2,
+       "trapped": "unknown",
+       "fire": "no",
+       "unresponsive": "unknown",
+       "operator_id": "op-03",
+       "free_text": "second caller, same crash, passing truck driver"
+      }
+     }
+    },
+    {
+     "on": "unit_on_scene",
+     "unit_type": "ambulance",
+     "delay": 1,
+     "payload": {
+      "casualties_reported": 2,
+      "trapped": "yes",
+      "unresponsive": "yes",
+      "major_bleeding": "yes",
+      "conscious": "no"
+     }
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "title": "Bus rollover, many casualties",
+   "summary": "An AIS-140 panic from a bus, then two calls. Triggers T3 mass casualty. T3 may call the ASSUMED state 108 back-up ambulances (10 min activation delay); the crew reports 8 walking wounded, who may share a transport (ASSUMED).",
+   "stretch": "Panvel - Khalapur",
+   "at": {
+    "chainage_km": 22.0,
+    "carriageway": "mumbai_bound"
+   },
+   "exercises": [
+    "P2",
+    "P5",
+    "M1",
+    "T3",
+    "H2",
+    "E2"
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "event": {
+      "source": "ais140_panic",
+      "method": "device_gnss",
+      "accuracy_m": 10,
+      "payload": {
+       "vehicle_reg": "MH-00-SIM-0001",
+       "vehicle_class": "bus",
+       "alert_id": "AIS-SIM-0001",
+       "speed_kmh": 0
+      }
+     }
+    },
+    {
+     "t": 2,
+     "event": {
+      "source": "call_ticket",
+      "method": "android_els",
+      "accuracy_m": 50,
+      "offset_km": 0.2,
+      "payload": {
+       "crash_type": "rollover",
+       "vehicles": [
+        "bus"
+       ],
+       "casualties_reported": 12,
+       "trapped": "unknown",
+       "fire": "no",
+       "unresponsive": "unknown",
+       "operator_id": "op-02",
+       "free_text": "bus palti ho gayi, bahut log zakhmi"
+      }
+     }
+    },
+    {
+     "t": 4,
+     "event": {
+      "source": "call_ticket",
+      "method": "operator_chainage",
+      "accuracy_m": 300,
+      "offset_km": 0.0,
+      "payload": {
+       "crash_type": "rollover",
+       "vehicles": [
+        "bus"
+       ],
+       "casualties_reported": 18,
+       "trapped": "unknown",
+       "fire": "no",
+       "unresponsive": "unknown",
+       "operator_id": "op-05"
+      }
+     }
+    },
+    {
+     "on": "unit_on_scene",
+     "unit_type": "ambulance",
+     "delay": 1,
+     "payload": {
+      "casualties_reported": 20,
+      "trapped": "yes",
+      "major_bleeding": "yes",
+      "unresponsive": "no",
+      "conscious": "yes",
+      "walking_wounded": 8
+     }
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "title": "Hit-and-run, phone crash alert only",
+   "summary": "Only a phone crash-detection alert arrives and nobody is on the line (P1). The nearest ambulance crew does not accept (assumed), so E1 offers the next unit.",
+   "stretch": "Lonavala - Talegaon",
+   "enable_108": true,
+   "at": {
+    "chainage_km": 66.0,
+    "carriageway": "pune_bound"
+   },
+   "exercises": [
+    "P1",
+    "T0",
+    "H1",
+    "E1",
+    "E2",
+    "T4"
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "op": {
+      "type": "decline_unit",
+      "unit_id": "AMB-2"
+     }
+    },
+    {
+     "t": 0,
+     "event": {
+      "source": "phone_crash",
+      "method": "device_gnss",
+      "accuracy_m": 12,
+      "payload": {
+       "platform": "android",
+       "voice_on_line": false
+      }
+     }
+    },
+    {
+     "on": "unit_on_scene",
+     "unit_type": "ambulance",
+     "delay": 1,
+     "payload": {
+      "crash_type": "pedestrian",
+      "casualties_reported": 1,
+      "trapped": "no",
+      "fire": "no",
+      "unresponsive": "yes",
+      "conscious": "no",
+      "vehicles": [
+       "two_wheeler"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "S4",
+   "title": "AIS-140 panic that is a false alarm",
+   "summary": "A panic button on a stopped truck, the registered contact does not answer (P2), a patrol is sent after 3 min (P3), finds nothing, and the case ends as a false alarm after 10 min (P6).",
+   "stretch": "Talegaon - Kiwale",
+   "at": {
+    "chainage_km": 80.0,
+    "carriageway": "pune_bound"
+   },
+   "exercises": [
+    "P2",
+    "P3",
+    "P6"
+   ],
+   "steps": [
+    {
+     "t": 0,
+     "event": {
+      "source": "ais140_panic",
+      "method": "device_gnss",
+      "accuracy_m": 8,
+      "payload": {
+       "vehicle_reg": "MH-00-SIM-0004",
+       "vehicle_class": "truck",
+       "alert_id": "AIS-SIM-0004",
+       "speed_kmh": 0
+      }
+     }
+    },
+    {
+     "t": 1,
+     "op": {
+      "type": "contact_result",
+      "answered": false
+     }
+    },
+    {
+     "on": "unit_on_scene",
+     "unit_type": "patrol",
+     "delay": 0,
+     "payload": {
+      "nothing_found": true
+     }
+    }
+   ]
+  }
+ ]
+}

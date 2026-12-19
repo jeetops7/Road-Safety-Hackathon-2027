@@ -149,8 +149,8 @@ events (SIMULATED) -> engine.decide(case, state, event) -> actions + trace (rule
 
 `decide()` is pure and deterministic: no clock, randomness, network or LLM. Time is the simulator minute. Chainage is
 km from the Kalamboli end; the two carriageways share one axis and a vehicle can change carriageway only at an
-interchange. An optional report parser (Offline / Claude / Ollama) turns free text into proposed form fields that the
-operator confirms; it never touches the engine. Formats: `docs/formats.md`, schemas: `docs/schemas/`.
+interchange. An optional report parser (Offline / Claude / Ollama; its switch shows only with `?dev=1`) turns free text into
+proposed form fields that the operator confirms; it never touches the engine. Formats: `docs/formats.md`, schemas: `docs/schemas/`.
 
 ## 6. Team plan and what is stubbed
 

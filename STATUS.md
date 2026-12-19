@@ -29,7 +29,8 @@ Branch `jeet/engine`, pushed to https://github.com/jeetops7/Road-Safety-Hackatho
 - **Data:** real OSM corridor and hospitals (capabilities ASSUMED), units, S1–S4, DIGIPIN. All four data files validate against `docs/schemas/` (now a test).
 - **App:**
   - Globe UI with SIMULATED INPUT always visible.
-  - Intake, case table, hospital board, report parser switch (Offline / Claude / Ollama; it never touches the engine).
+  - Intake, case table, hospital board, report parser switch (Offline / Claude / Ollama; it never touches the engine; shown only with `?dev=1`, the demo default is Offline).
+  - UI polish for recording: one-row header (filter chips grouped, SIMULATED INPUT badge, page links), dock with simulation controls only, map legend, hover-only labels except units busy on a case, and an Agent tab with one plain-English line per decision (rule chip by family, sim clock, raw tool call under Details).
   - **This pass:**
     - an E3 mode switch in the dock, live;
     - a **Results page** (`results.html`, `/api/results`) with every number next to its assumption;

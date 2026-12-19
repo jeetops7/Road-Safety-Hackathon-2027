@@ -52,7 +52,7 @@ One row per merged incident (rule M1). Key fields: `case_id`, `status` (provisio
 `Decision = {case, actions[], trace[], rules_fired[], merged, new_case}`.
 
 - `Action = {tool, args, rule}` where `tool` is one of `dispatch_unit, alert_volunteers, select_hospital, prealert_hospital, request_corridor, notify_caller, escalate_to_operator, release_unit`.
-- `TraceStep = {thought, tool, args, observation}` (rule IDs appear in `observation`) (the Agent tab renders these unchanged, with rule-ID chips).
+- `TraceStep = {thought, tool, args, observation}` (rule IDs appear in `observation`) (the API returns these unchanged; the Agent tab groups each rule step with the actions that cite it into one plain-English line, and keeps the raw call under Details).
 
 ## Rule IDs
 

@@ -43,7 +43,7 @@ const world = Globe({animateIn: false, rendererConfig: {antialias: true, alpha: 
   .backgroundColor('rgba(0,0,0,0)')
   .atmosphereColor('#8DB8FF').atmosphereAltitude(0.08)
   .pointOfView(EARTH)
-  .onGlobeReady(() => setTimeout(goHome, 300))
+  .onGlobeReady(() => { sharpenTiles(); setTimeout(goHome, 300); })
   .htmlLat('lat').htmlLng('lng').htmlAltitude(0.0004).htmlElement((d) => d.el)
   .pathPoints('pts').pathPointLat((p) => p[0]).pathPointLng((p) => p[1]).pathPointAlt(0.0003).pathTransitionDuration(0)
   // path widths are in screen pixels in this globe.gl build (LineMaterial, worldUnits off)
@@ -51,11 +51,21 @@ const world = Globe({animateIn: false, rendererConfig: {antialias: true, alpha: 
   .ringColor((d) => (t) => `rgba(${d.rgb},${(1 - t) * 0.85})`).ringAltitude(0.0004)
   .ringMaxRadius((d) => d.r).ringPropagationSpeed(0.25).ringRepeatPeriod((d) => d.period);
 window.world = world;
+// Sharper imagery up close: globe.gl picks tile level L when altitude <= 8 / 2^L, which leaves the corridor (altitude ~0.017)
+// on level 9 (~290 m per tile pixel, about 3x coarser than the screen). From level 6 down (altitude < 0.5) ask for two more
+// levels, so the corridor loads level 11; the globe and continent views keep the default and stay light on requests.
+// The tile engine is created lazily, so it is looked up on camera changes until found, and patched again if it is reset.
+let tileEng = null;
+const SHARP = Array.from({length: 30}, (_, t) => (8 / 2 ** t) * (t >= 6 ? 4 : 1));
+function sharpenTiles() {
+  if (!tileEng) world.scene().traverse((o) => { if (!tileEng && Array.isArray(o.thresholds) && 'maxLevel' in o) tileEng = o; });
+  if (tileEng && tileEng.thresholds[8] !== SHARP[8]) tileEng.thresholds = SHARP.slice();
+}
 const mat = world.globeMaterial();
 mat.bumpScale = 0.5; mat.shininess = 8;
 const ctl = world.controls();
 ctl.autoRotate = false; ctl.enableDamping = true; ctl.minDistance = 100.25; ctl.zoomSpeed = 0.8; ctl.rotateSpeed = 0.35;
-ctl.addEventListener('change', () => { const a = world.pointOfView().altitude; document.body.classList.toggle('near', a < 0.12); document.body.classList.toggle('mid', a < 0.4); document.body.classList.toggle('far', a > 0.2); });
+ctl.addEventListener('change', () => { sharpenTiles(); const a = world.pointOfView().altitude; document.body.classList.toggle('near', a < 0.12); document.body.classList.toggle('mid', a < 0.4); document.body.classList.toggle('far', a > 0.2); });
 world.renderer().setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 const fit = () => world.width(Math.round(innerWidth * 1.09)).height(innerHeight);
 // panels sit under the header, which can wrap to two lines on narrow screens
@@ -157,7 +167,7 @@ function paintGlobe() {
   }
   for (const u of S.units) if (u.route && u.route.length > 1 && layers[unitKey(u)]) paths.push({pts: u.route, color: u.type === 'ambulance' ? 'rgba(255,255,255,.95)' : 'rgba(255,179,64,.9)', w: 4, dash: u.status === 'dispatched' ? 0.02 : 0});
   world.pathsData(paths);
-  world.htmlElementsData(pinData());
+  pinEls = pinData(); setHtml(); schedulePlaces();
   const vis = S.cases.filter((c) => layers[caseKey(c)]);
   const rings = vis.filter((c) => c.status === 'provisional' || c.status === 'confirmed').map((c) => ({lat: c.lat, lng: c.lon, rgb: hex(SEV[c.severity.toUpperCase()] || SEV.CRITICAL), r: 0.12, period: 1800}));
   for (const v of S.volunteer_alerts) rings.push({lat: S.cases.find((c) => c.case_id === v.case_id)?.lat ?? 0, lng: S.cases.find((c) => c.case_id === v.case_id)?.lon ?? 0, rgb: '94,224,160', r: 0.25, period: 2600});
@@ -550,6 +560,167 @@ $('#btn-demo').onclick = () => {
   if ($('#btn-demo').classList.contains('on')) { demoRun++; $('#btn-demo').classList.remove('on'); $('#btn-demo').textContent = '▶ Demo'; demoBanner(''); }
   else runDemo();
 };
+
+// ---------- places: header search and level-of-detail labels (data/places.json, offline) ----------
+let PLACES = [];
+const ALT = {country: 1.6, state: 0.5, city: 0.12, town: 0.035, village: 0.016, landmark: 0.008, km: 0.006, case: 0.006, unit: 0.006};
+const TYPE_LABEL = {country: 'Country', state: 'State', city: 'City', town: 'Town', village: 'Village', landmark: 'Landmark', km: 'Chainage', case: 'Case', unit: 'Unit'};
+fetch('/api/places').then((r) => (r.ok ? r.json() : {places: []})).then((d) => {
+  PLACES = d.places.map((p, i) => Object.assign(p, {i, n: p.name.toLowerCase()}));
+  schedulePlaces();
+}).catch(() => {});
+
+// level of detail by camera altitude (globe radii above the surface)
+function lodLevel(a) { return a > 1.1 ? 'far' : a > 0.3 ? 'mid' : a > 0.05 ? 'regional' : 'corridor'; }
+function lodWants(p, lvl) {
+  if (lvl === 'far') return p.type === 'country' && p.rank <= 5;
+  if (lvl === 'mid') return (p.type === 'state' && p.ctx === 'India') || (p.type === 'city' && p.rank <= 1) || (p.type === 'country' && p.rank <= 3);
+  if (lvl === 'regional') return p.type === 'city' || (p.type === 'state' && p.ctx === 'India') || (p.type === 'town' && p.rank <= 4);
+  return p.type === 'town' || p.type === 'village' || p.type === 'landmark' || p.type === 'city';
+}
+const LOD_FONT = {country: 16, state: 14, city: 14, town: 12, village: 12, landmark: 12};
+const placeObjs = new Map();   // place index -> {lat, lng, el, place, dying}
+let placeTimer = 0;
+function schedulePlaces() { clearTimeout(placeTimer); placeTimer = setTimeout(updatePlaces, 160); }
+ctl.addEventListener('change', schedulePlaces);
+addEventListener('resize', schedulePlaces);
+
+function angDeg(lat1, lon1, lat2, lon2) {
+  const r = Math.PI / 180, c = Math.sin(lat1 * r) * Math.sin(lat2 * r) + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.cos((lon2 - lon1) * r);
+  return Math.acos(Math.max(-1, Math.min(1, c))) / r;
+}
+function updatePlaces() {
+  if (!PLACES.length || !S) return;
+  const pov = world.pointOfView(), lvl = lodLevel(pov.altitude);
+  document.body.dataset.lod = lvl;
+  // never cover a marker or a visible marker label; keep clear of the panels
+  const blocked = [...document.querySelectorAll('.pin i, .pin.keep:not(.hidelab) .lab')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+  for (const sel of ['#hbar', '#leftcol > *', '#sheet', '#dock', '#demobar:not([hidden])']) document.querySelectorAll(sel).forEach((e) => { const r = e.getBoundingClientRect(); if (r.width) blocked.push(r); });
+  const horizon = Math.min(85, Math.acos(1 / (1 + pov.altitude)) * 180 / Math.PI) - 2;   // visible cap of the sphere
+  const reach = Math.min(horizon, pov.altitude * 70 + 1.5);                                     // pre-filter radius in degrees
+  const box = world.renderer().domElement.getBoundingClientRect();
+  const placed = [], keep = new Set(), offs = new Map();
+  const cap = {far: 150, mid: 150, regional: 110, corridor: 55}[lvl], pad = lvl === 'corridor' ? 14 : 6;
+  // most important first; among equals, nearest the centre of the view (so villages fill in around what you are looking at)
+  const cand = [];
+  for (const p of PLACES) {
+    if (!lodWants(p, lvl)) continue;
+    const d = angDeg(pov.lat, pov.lng, p.lat, p.lon);
+    if (d <= reach) cand.push([p.rank + 0.9 * d / reach, p]);
+  }
+  cand.sort((x, y) => x[0] - y[0]);
+  for (const [, p] of cand) {
+    if (placed.length >= cap) break;
+    const s = world.getScreenCoords(p.lat, p.lon); if (!s) continue;
+    const x = s.x + box.left, y = s.y + box.top;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+    const fs = LOD_FONT[p.type] || 12, upper = p.type === 'country' || p.type === 'state';
+    const w = p.name.length * fs * (upper ? 0.68 : 0.56) + 8, h = fs * 1.4;
+    // centred on the place; if that collides, try just above, below, right and left of it
+    let spot = null;
+    for (const [dx, dy] of [[0, 0], [0, -h], [0, h], [w / 2 + 6, 0], [-w / 2 - 6, 0]]) {
+      const r = {left: x + dx - w / 2, right: x + dx + w / 2, top: y + dy - h / 2, bottom: y + dy + h / 2};
+      const hit = (q) => !(r.right + pad < q.left || r.left - pad > q.right || r.bottom + pad / 2 < q.top || r.top - pad / 2 > q.bottom);
+      if (!blocked.some(hit) && !placed.some(hit)) { spot = [r, dx, dy]; break; }
+    }
+    if (!spot) continue;
+    placed.push(spot[0]); keep.add(p.i); offs.set(p.i, [Math.round(spot[1]), Math.round(spot[2])]);
+  }
+  const now = performance.now();
+  for (const i of keep) {
+    let o = placeObjs.get(i);
+    if (!o) {
+      const p = PLACES[i];
+      o = {lat: p.lat, lng: p.lon, place: p, el: document.createElement('div')};
+      o.el.className = `place ${p.type}`; o.el.setAttribute("aria-hidden", "true"); o.el.innerHTML = `<span>${esc(p.name)}</span>`;
+      placeObjs.set(i, o); requestAnimationFrame(() => requestAnimationFrame(() => o.el.classList.add('in')));
+    } else if (o.dying) { o.dying = 0; o.el.classList.add('in'); }
+    const [dx, dy] = offs.get(i); o.el.firstChild.style.translate = `${dx}px ${dy}px`;
+  }
+  for (const [i, o] of placeObjs) {
+    if (keep.has(i)) continue;
+    if (!o.dying) { o.dying = now; o.el.classList.remove('in'); }
+    else if (now - o.dying > 400) placeObjs.delete(i);
+  }
+  setHtml();
+  if ([...placeObjs.values()].some((o) => o.dying)) { clearTimeout(placeTimer); placeTimer = setTimeout(updatePlaces, 450); }
+}
+let pinEls = [];
+function setHtml() { world.htmlElementsData(pinEls.concat([...placeObjs.values()])); }
+
+// header search: places, "km 34", "CASE-001", units; Nominatim only as an online fallback
+const gq = $('#gq'), gres = $('#gresults'), gbox = gq.closest('.gsearch');
+let gItems = [], gOn = -1, gSeq = 0, gTimer = 0;
+function kmItems(q) {
+  const m = q.match(/^km\s*(\d+(?:\.\d+)?)$/i); if (!m || !S) return [];
+  const km = +m[1], len = S.corridor.lines.pune_bound.length;
+  if (km > (len - 1) * 0.5) return [{name: `km ${km} is past the end of the corridor (${((len - 1) * 0.5).toFixed(1)} km)`, type: 'km', none: true}];
+  return ['pune_bound', 'mumbai_bound'].map((cw) => { const pt = S.corridor.lines[cw][Math.round(km / 0.5)]; return {name: `km ${km} · ${CW[cw]}`, type: 'km', lat: pt[0], lon: pt[1], ctx: 'Mumbai–Pune Expressway chainage (not the official km marker)'}; });
+}
+function caseItems(q) {
+  const m = q.match(/^(?:case)[-\s]*0*(\d+)$/i); if (!m || !S) return [];
+  const id = 'CASE-' + m[1].padStart(3, '0'), c = S.cases.find((x) => x.case_id === id);
+  return [c ? {name: caseLabel(id), type: 'case', lat: c.lat, lon: c.lon, ctx: `${STAT_LABEL[c.status]} · km ${c.chainage_km.toFixed(1)} ${CW[c.carriageway]}`}
+           : {name: `${caseLabel(id)} is not in this session`, type: 'case', none: true}];
+}
+function localItems(q) {
+  const n = q.toLowerCase(); if (n.length < 2) return [];
+  const units = (S ? S.units : []).filter((u) => u.name.toLowerCase().includes(n) || u.unit_id.toLowerCase().includes(n))
+    .slice(0, 3).map((u) => ({name: u.name, type: 'unit', lat: u.lat, lon: u.lon, ctx: `${u.status.replace('_', ' ')} · km ${u.chainage_km.toFixed(1)}`}));
+  const scored = [];
+  for (const p of PLACES) {
+    const at = p.n.indexOf(n); if (at < 0) continue;
+    const score = (at === 0 ? 0 : p.n[at - 1] === ' ' || p.n[at - 1] === '-' ? 1 : 2) * 100 + p.rank * 4 + (p.n.length === n.length ? -50 : 0) + (p.type === 'landmark' || p.ctx === 'near the expressway' ? -8 : 0);
+    scored.push([score, p]);
+  }
+  scored.sort((a, b) => a[0] - b[0]);
+  return units.concat(scored.slice(0, 8 - units.length).map((x) => x[1]));
+}
+function paintResults(items, note) {
+  gItems = items; gOn = items.findIndex((x) => !x.none);
+  gres.innerHTML = items.length ? items.map((x, i) => `<button type="button" class="gres ${i === gOn ? 'on' : ''}" role="option" id="gopt${i}" data-i="${i}" ${x.none ? 'disabled' : ''}>
+      <span class="gn">${esc(x.name)}${x.ctx ? ` <span class="gt">· ${esc(x.ctx)}${x.km != null && x.type === 'landmark' ? ' · km ' + x.km : ''}</span>` : ''}</span><span class="gt">${esc(TYPE_LABEL[x.type] || x.type)}${x.source === 'nominatim' ? ' · online' : ''}</span></button>`).join('')
+    : `<div class="gnone">${esc(note || 'No match in the offline index')}</div>`;
+  gres.hidden = false; gbox.setAttribute('aria-expanded', 'true');
+  if (gOn >= 0) gq.setAttribute('aria-activedescendant', 'gopt' + gOn);
+}
+function closeResults() { gres.hidden = true; gbox.setAttribute('aria-expanded', 'false'); gq.removeAttribute('aria-activedescendant'); }
+function goTo(x) {
+  if (!x || x.none) return;
+  closeResults(); gq.value = x.name; gq.blur();
+  world.pointOfView({lat: x.lat, lng: x.lon, altitude: ALT[x.type] || 0.02}, 1800);
+}
+gq.addEventListener('input', () => {
+  const q = gq.value.trim(), seq = ++gSeq; clearTimeout(gTimer);
+  if (!q) { closeResults(); return; }
+  const special = kmItems(q).concat(caseItems(q));
+  if (special.length) { paintResults(special); return; }
+  const local = localItems(q);
+  paintResults(local, q.length < 2 ? 'Type at least 2 letters' : null);
+  if (local.length < 3 && q.length >= 3) gTimer = setTimeout(async () => {   // online fallback, optional
+    try {
+      const r = await (await fetch('/api/geocode?q=' + encodeURIComponent(q))).json();
+      if (seq !== gSeq || !r.results || !r.results.length) return;
+      const seen = new Set(local.map((x) => x.name.toLowerCase()));
+      paintResults(local.concat(r.results.filter((x) => !seen.has(x.name.toLowerCase()))).slice(0, 8));
+    } catch { /* offline: the local results stay */ }
+  }, 450);
+});
+gq.addEventListener('keydown', (e) => {
+  const ok = gItems.map((x, i) => (x.none ? -1 : i)).filter((i) => i >= 0);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if (gres.hidden) { gq.dispatchEvent(new Event('input')); return; }
+    if (!ok.length) return;
+    const k = ok.indexOf(gOn), nk = e.key === 'ArrowDown' ? (k + 1) % ok.length : (k - 1 + ok.length) % ok.length;
+    gOn = ok[nk];
+    gres.querySelectorAll('.gres').forEach((b, i) => b.classList.toggle('on', i === gOn));
+    gres.querySelector('#gopt' + gOn)?.scrollIntoView({block: 'nearest'}); gq.setAttribute('aria-activedescendant', 'gopt' + gOn);
+  } else if (e.key === 'Enter') { e.preventDefault(); goTo(gItems[gOn]); }
+  else if (e.key === 'Escape') { e.stopPropagation(); closeResults(); gq.blur(); }
+});
+gres.addEventListener('mousedown', (e) => { const b = e.target.closest('.gres'); if (b) { e.preventDefault(); goTo(gItems[+b.dataset.i]); } });
+gq.addEventListener('blur', () => setTimeout(closeResults, 120));
+gq.addEventListener('focus', () => { if (gq.value.trim()) gq.dispatchEvent(new Event('input')); });
 
 api('state').then(async (s) => {
   // a page load starts from the configured E3 default (the switch is process-wide on the server)

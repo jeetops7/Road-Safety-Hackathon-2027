@@ -14,6 +14,11 @@
 
 <header class="hbar" id="hbar">
   <a class="mark" href="/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20 10 4M20 20 14 4M12 6v3M12 12v3M12 18v2"/></svg><b>Expressway crash response</b></a>
+  <div class="gsearch" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-owns="gresults">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="gq" class="input" type="search" placeholder="Search a place, km 34, CASE-001…" autocomplete="off" aria-label="Search places, chainage or case" aria-controls="gresults" aria-autocomplete="list">
+    <div id="gresults" class="gresults card" role="listbox" hidden></div>
+  </div>
   <div class="hright">
     <span id="tick" class="clock">19:30 IST</span>
     <span class="simbadge" title="Alarms, unit positions and hospital capabilities are simulated or assumed">Simulated data</span>

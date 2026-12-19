@@ -20,3 +20,8 @@ ollama*.log
 scratch/
 *.tmp
 dist/
+
+# Natural Earth downloads for scripts/build_places.py (about 18 MB; re-fetched on demand)
+data/cache/naturalearth/
+# geocoder answers cached by /api/geocode (user searches; not shipped)
+data/cache/geocode.json

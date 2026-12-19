@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, corridor
+from . import config, corridor, geocode as geo
 from .agent import BACKENDS, ReportParser, default_backend
 from .engine import rules as R
 from .engine.hospital import capability_known
@@ -418,6 +418,23 @@ def results():
 def search(body: Query):
     hits = session.kb.retrieve(body.query, top_k=6) if body.query.strip() else []
     return {"backend": session.kb.backend, "results": [h.to_dict() for h in hits]}
+
+
+PLACES_FILE = config.DATA / "places.json"
+
+
+@app.get("/api/places")
+def places():
+    """The offline place index built by scripts/build_places.py (Natural Earth, OSM around the corridor, corridor landmarks)."""
+    if not PLACES_FILE.exists():
+        raise HTTPException(404, "data/places.json not found: run python -m scripts.build_places")
+    return FileResponse(PLACES_FILE, media_type="application/json")
+
+
+@app.get("/api/geocode")
+def geocode(q: str = ""):
+    """Optional online fallback for the search box: cached, rate-limited Nominatim proxy (see src/geocode.py)."""
+    return geo.geocode(q)
 
 
 @app.get("/api/policies")

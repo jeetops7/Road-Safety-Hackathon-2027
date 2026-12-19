@@ -279,7 +279,7 @@ def main() -> None:
                 ro = run_policy("ours", crashes, hosp, ambs, share, delay, mode)
                 runs[(mode, share, delay)] = (rb, ro)
                 sb, so = summarise(rb), summarise(ro)
-                for grp in ("all", "lacks"):
+                for grp in ("all", "lacks", "meets"):
                     p = paired(rb, ro, grp)
                     out_rows.append({"e3_mode": mode, "nearest_lacks_target": share, "handling_delay_min": delay, "group": grp, "n": p["n"],
                                      "paired_median_diff": round(p["med"], 2), "paired_p90_diff": round(p["p90"], 2), "paired_p10_diff": round(p["p10"], 2),
@@ -287,6 +287,7 @@ def main() -> None:
                                      "diff_of_medians_secondary": round(p["diff_of_medians"], 2), "ours_second_transfer": round(p["second"], 3),
                                      "within60_baseline": round(p["base_within60"], 3), "within60_ours": round(p["within60"], 3),
                                      "baseline_median_all": round(sb["median_def"], 2), "ours_median_all": round(so["median_def"], 2),
+                                     "waited_baseline": round(sb["waited_for_ambulance"], 3), "waited_ours": round(so["waited_for_ambulance"], 3),
                                      "reference_cell": share == REF_SHARE})
     RESULTS.mkdir(exist_ok=True)
     with open(RESULTS / "compare_policies.csv", "w", newline="", encoding="utf-8") as f:

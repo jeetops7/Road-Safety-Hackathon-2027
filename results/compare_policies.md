@@ -104,4 +104,4 @@ This model counts only minutes to definitive care. It gives no value to stabilis
 - Collision mix {'rear_end': 0.38, 'side': 0.16, 'head_on': 0.14, 'run_off': 0.12, 'rollover': 0.08, 'pedestrian': 0.12}; need mix {'head': 0.3, 'trauma': 0.35, 'ortho': 0.15, 'burns': 0.05, 'minor': 0.15}; unstable probability per need {'head': 0.45, 'trauma': 0.4, 'ortho': 0.05, 'burns': 0.25, 'minor': 0.0}; hour weights favour 18:00-21:00. MoRTH 2025 shares not entered.
 - Hospital capabilities and unit sites are ASSUMED (OSM names and coordinates are real). The nearest-lacks share is a sensitivity parameter, not a measurement.
 
-Runtime: 7 s.
+Runtime: 8 s.

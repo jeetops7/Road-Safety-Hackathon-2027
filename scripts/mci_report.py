@@ -59,6 +59,14 @@ def main() -> None:
            "Walking wounded go after all stretcher patients, so sharing a transport changes nothing in the first 150 min; it only shortens the tail (last column).",
            "Limits: no bus or other mass transport for walking wounded; no triage tags beyond walking / not walking; 108 availability on the night is assumed, not known."]
     (config.RESULTS / "mci.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    import csv
+    with open(config.RESULTS / "mci.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["state_108_backup", "walking_share_transport", "on_scene_60", "on_scene_90", "on_scene_150", "last_patient_leaves_min", "ambulances_used",
+                    "casualties", "walking_wounded", "activation_delay_min", "walking_per_trip"])
+        for backup, share, left, c, amb, cleared in rows:
+            w.writerow([backup, share, left.get(60), left.get(90), left.get(150), cleared, len(amb), c.casualties_reported, c.walking_wounded,
+                        10.0, config.WALKING_WOUNDED_PER_TRIP])
     print("\n".join(md))
 
 

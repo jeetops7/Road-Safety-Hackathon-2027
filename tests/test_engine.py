@@ -358,7 +358,8 @@ def test_unknown_carriageway_plans_on_worse_side_and_flags_case():
     assert not sim.cases[0].carriageway_unconfirmed
 
 
-def test_crash_to_care_is_definitive_not_first_hospital():
+def test_crash_to_care_is_definitive_not_first_hospital(monkeypatch):
+    monkeypatch.setattr(config, "E3_MODE", "drafted")  # stabilise-and-transfer path
     sim = CrashSimulator()
     keep = sim.hospitals[0].hospital_id  # only H01 (far from km 80) can treat; the engine stabilises at a nearer hospital first (E3)
     sim.hospitals = [h if h.hospital_id == keep else h.model_copy(update={"trauma_bay": False, "blood_bank": False, "general_surgery": False}) for h in sim.hospitals]
@@ -438,3 +439,73 @@ def test_walking_wounded_share_a_transport():
     assert c.walking_wounded == 8
     shared = [t for t in c.timeline if "walking wounded (shared transport" in t.text]
     assert shared and c.patients_transported == c.casualties_reported
+
+
+def test_default_e3_mode_is_unstable_only_and_recorded_in_trace():
+    assert config.E3_MODE == "unstable_only"
+    sim = CrashSimulator()
+    sim.inject("S1")
+    for _ in range(5):
+        sim.tick()
+    assert sim.investigations and all(i["e3_mode"] == "unstable_only" for i in sim.investigations)
+    assert "pending clinician review" in sim.investigations[0]["e3_mode_label"]
+
+
+def test_api_results_and_e3_setting():
+    from fastapi.testclient import TestClient
+    from src.server import app
+    cl = TestClient(app)
+    r = cl.get("/api/results").json()
+    assert r["compare"] and {"lacks", "meets", "all"} <= {x["group"] for x in r["compare"]}
+    assert r["mci"] and r["coverage"]["plus1"]["within_10"] > r["coverage"]["baseline"]["within_10"]
+    old = config.E3_MODE
+    try:
+        assert cl.post("/api/settings", json={"e3_mode": "off"}).json()["settings"]["e3_mode"] == "off"
+        assert cl.post("/api/settings", json={"e3_mode": "bogus"}).status_code == 422
+    finally:
+        config.E3_MODE = old
+    assert cl.get("/results.html").status_code == 200 and cl.get("/results/compare_policies.png").status_code == 200
+
+
+DEMO_SEQUENCE = [("S1", 26), ("S3", 19), ("S4", 11)]  # must match DEMO in web/app.js
+
+
+def _play_demo(cl):
+    out = []
+    for sid, ticks in DEMO_SEQUENCE:
+        cl.post("/api/reset", json={})
+        s = cl.post("/api/inject", json={"scenario_id": sid}).json()
+        for _ in range(ticks):
+            s = cl.post("/api/tick", json={}).json()
+        out.append(json.dumps({"cases": s["cases"], "investigations": s["investigations"], "units": s["units"]}, sort_keys=True))
+    return out, s
+
+
+def test_demo_sequence_is_deterministic_and_shows_its_rules():
+    from fastapi.testclient import TestClient
+    from src.server import app
+    cl = TestClient(app)
+    a, last = _play_demo(cl)
+    b, _ = _play_demo(cl)
+    assert a == b
+    s1, s3, s4 = (json.loads(x)["cases"][0] for x in a)
+    assert "M1" in s1["rules_fired"] and len(s1["events"]) >= 2  # duplicate call merged
+    assert "P1" in s3["rules_fired"]
+    assert {"P2", "P3", "P6"} <= set(s4["rules_fired"]) and s4["status"] == "false_alarm"
+    assert "SIMULATED INPUT" in last["label"]
+
+
+def test_demo_sequence_matches_front_end():
+    import re
+    js = (config.ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    found = [(m[0], int(m[1])) for m in re.findall(r"\{id: '(S\d)', ticks: (\d+)", js)]
+    assert found == DEMO_SEQUENCE and "S2" not in [x[0] for x in found]
+
+
+@pytest.mark.parametrize("name", ["corridor", "hospitals", "scenarios", "units"])
+def test_data_matches_schema(name):
+    jsonschema = pytest.importorskip("jsonschema")
+    data = json.loads((config.ROOT / "data" / f"{name}.json").read_text(encoding="utf-8"))
+    schema = json.loads((config.ROOT / "docs" / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8"))
+    errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.absolute_path))
+    assert not errors, [f"{list(e.absolute_path)}: {e.message}" for e in errors[:5]]

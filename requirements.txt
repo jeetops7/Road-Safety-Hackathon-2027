@@ -21,3 +21,4 @@ matplotlib
 # tests
 pytest
 hypothesis
+jsonschema

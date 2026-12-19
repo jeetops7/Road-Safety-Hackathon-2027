@@ -1,22 +1,68 @@
-# STATUS (written 2026-12-18; submissions close 2026-12-20 23:59 IST)
+# STATUS (updated 2026-12-19; submissions close 2026-12-20 23:59 IST)
 
-Nothing has been committed or pushed. The commit list at the bottom is for you to run by hand.
+Branch `jeet/engine`, pushed to https://github.com/jeetops7/Road-Safety-Hackathon-2027 (main still holds the untouched LogiFlow Sentinel history; no PR opened or merged). Release ZIP: `scripts\package.ps1` → `dist\Road-Safety-Hackathon-2027.zip` (built from HEAD, tracked files only, not committed).
+
+## Headline numbers (all SIMULATED, ASSUMED inputs)
+
+- **Avoided transfer:** each avoided transfer saves the first hospital's handling time plus about 8 min of driving: median per-crash saving **28 / 48 / 68 min** at 20 / 40 / 60 min handling, where the nearest hospital cannot treat (E3 `unstable_only` or `off`, 500 crashes, nearest-lacks 0.5).
+- **E3 mode at 40 min handling** (185 crashes whose nearest hospital cannot treat):
+
+  | E3 mode | median saving | p90 | faster / equal / slower |
+  |---|---|---|---|
+  | `drafted` | 0 | +59 | 43 / 52 / 4 % |
+  | **`unstable_only`** (default, pending clinician review) | +48 | +59 | 79 / 17 / 4 % |
+  | `off` | +48 | +60 | 98 / 0 / 2 % |
+- **Cost:** crashes whose nearest hospital *can* treat lose 3 / 8 / 13 min at p10 (`drafted` / `unstable_only` / `off`), because the 2 ambulances are busy longer.
+- **Coverage:** 20 % of the corridor within 10 min of an ambulance, 32 % with one more at km 6.63. A capable hospital is within 60 min for 74 % either way.
+- **Mass casualty (S2, 20 casualties):** 18 / 17 / 16 still on scene at 60 / 90 / 150 min without the 108 back-up, 17 / 13 / 8 with it.
+- **Speed:** decide() is about 1 ms (fallback or memoised ZEN) and 14–19 ms median (p99 up to 48 ms) for worst-case native ZEN on a busy laptop.
+- **Parser:** llama3.2 scores 50 % vs 69 % for proposing nothing, so Offline is the default.
+- **Tests:** 48 pass.
 
 ## Done
 
-- Rules engine: 4 GoRules ZEN decision tables (`rules/`), pure deterministic `decide()`, a pure-Python fallback evaluator reading the same JSON (outputs checked identical), merge M1, hospital ranking, E3, rule IDs in every trace step.
-- Data: corridor (real OSM geometry), 12 real OSM hospitals with ASSUMED capabilities, units, scenarios S1-S4, DIGIPIN (verified against `4T396F42L7` and `39J-49L-L8T4`, no hyphens by default).
-- Simulator, guardrailed tools, FastAPI server, globe UI relabelled for the corridor (SIMULATED INPUT shown), intake form, case table with timelines, hospital pre-alert board, coverage layer, report parser switch (Offline / Claude / Ollama, never touches the engine).
-- `scripts/compare_policies.py`, `scripts/coverage.py`, plus `stress.py`, `measure_latency.py`, `run_scenario.py`, `check_eta.py`.
-- 34 tests pass (`python -m pytest -q`), including determinism of all four scenarios and a Hypothesis rule-conflict test.
-- Docs: `README.md`, `docs/formats.md`, `docs/schemas/*.json` (data files validate against them), `docs/assumptions.md`.
-- The Sentinel logistics code, data and screenshots were removed (still in git history). The old `.devcontainer` was deleted (it launched a Streamlit file that does not exist).
+- **Engine:** 4 GoRules ZEN decision tables (`rules/`), a pure deterministic `decide()`, and a pure-Python fallback with identical outputs.
+  - Merge M1, hospital ranking, E2 reserve.
+  - E3 mode switch, default `unstable_only`; every trace records the mode.
+  - Definitive crash-to-care.
+  - Multi-trip transport, shared walking-wounded transport, and the 108 back-up (T3 only).
+- **Data:** real OSM corridor and hospitals (capabilities ASSUMED), units, S1–S4, DIGIPIN. All four data files validate against `docs/schemas/` (now a test).
+- **App:**
+  - Globe UI with SIMULATED INPUT always visible.
+  - Intake, case table, hospital board, report parser switch (Offline / Claude / Ollama; it never touches the engine).
+  - **This pass:**
+    - an E3 mode switch in the dock, live;
+    - a **Results page** (`results.html`, `/api/results`) with every number next to its assumption;
+    - a **coverage overlay** (≤ 10 / 10–20 / > 20 min) plus the best-next-unit marker;
+    - a **▶ Demo** button / `?demo=1`: S1 → S3 → S4 from a reset, 1 sim-min per 1.5 s. It is deterministic, tested by playing it twice through the API, and S2 stays in the menu.
+  - **Fixed in this pass:** path widths. This globe.gl build draws them in pixels, so the corridor, routes and coverage were effectively invisible before.
+- **Results scripts:** compare_policies (paired metrics, 3 E3 modes, full sweep, cost group), coverage, stress, latency, interchange audit, mci_report, parser eval. All re-run on 2026-12-19 under the new default; only latency moved (noise).
+- **Fresh-clone check (2026-12-19):**
+  - Cloned `jeet/engine` into a new temp folder outside OneDrive and followed only README §4: `py -3.11` venv, pip install, pytest (48 pass).
+  - Booted the server; `/api/state`, `/`, `results.html` and `/api/results` all answered.
+  - Stopped the server by PID and deleted the folder.
+  - No README step needed fixing.
+- **Packaging:** `scripts/package.ps1` (git archive HEAD). Checked: the ZIP unpacks and contains README, src, web, rules, data, results and tests, with no .venv or .env.
 
-## Stubbed or assumed
+## Still assumed
 
-- Every hospital capability, bed count, PM RAHAT flag and unit site; all speeds and delays; crash placement (uniform); collision mix (not the MoRTH 2025 numbers). Full list: `docs/assumptions.md`.
-- Decision-table cell values are team assumptions, not clinically reviewed.
+- Every hospital capability, bed count, PM RAHAT flag and unit site; all speeds and delays.
+- The 4 state 108 ambulances, their sites and their 10 min activation delay; walking wounded per trip (4).
+- The "unstable" share per injury type in the comparison, and the `unstable_only` rule itself (pending clinician review).
+- Crash placement (uniform) and the collision mix (not MoRTH 2025). Decision-table cells are not clinically reviewed. Full list: `docs/assumptions.md`.
 - No real SMS, traffic control, 108/112 or hospital integration.
+
+## Known failures
+
+- A carriageway that is stated but wrong is not detected.
+- With 2 ambulances, going direct costs other crashes up to 8–13 min at p10.
+- S2 still leaves 8 of 20 on scene at 150 min even with 6 ambulances.
+- The language-model parser is worse than proposing nothing; Claude is not evaluated (no key).
+- Chainage may differ by several km from the official km markers beyond the ghat (OSM Missing Link alignment).
+- The interchange list is unverified.
+- The transfer leg is projected, not animated.
+- The demo needs internet for satellite tiles. Without it the globe falls back to the bundled texture.
+- Browsers may cache `results.html` / `app.js`: hard-refresh (Ctrl+F5) after pulling.
 
 ## Second pass (2026-12-18): fixes from the review list
 
@@ -73,7 +119,7 @@ Nothing has been committed or pushed. The commit list at the bottom is for you t
    - Fixed a quoting SyntaxError in `scripts/stress.py`.
    - I started a local `ollama serve` (PID 15708) for the eval and stopped it by PID afterwards. No Ollama process is running now. The Ollama desktop app from the previous pass was no longer running when this pass began.
 
-## Failures, fallbacks and honest numbers
+## Failures, fallbacks and honest numbers (third pass, kept for history)
 
 - Corridor is 85.0 km (see 7); chainage is not the real km-marker.
 - Overpass was used directly (OSMnx is installed but not used). OSRM was not used for the geometry; its route between the same points leaves the expressway.
@@ -86,7 +132,7 @@ Nothing has been committed or pushed. The commit list at the bottom is for you t
   - The report parser (llama3.2) is worse than proposing nothing; Claude is not evaluated.
   - The transfer leg is projected, not animated.
 - Esri tiles are sharp at corridor zoom in the in-app browser. The globe was clicked through with S1 only; S2-S4 and the new intake option were checked headlessly and through the API.
-- I did not test a fresh `git clone` boot (nothing is committed).
+- A fresh `git clone` boot was tested on 2026-12-19 (see Done).
 
 ## What Vinayak must supply
 
@@ -96,18 +142,3 @@ Nothing has been committed or pushed. The commit list at the bottom is for you t
 4. A clinician decision on the E3 mode (`drafted` / `unstable_only` / `off`), and a clinician pass over the decision-table cells and a real source for each row (`scripts/build_rules.py` holds the sources; rerun it after edits).
 5. Original sources for the knowledge base (`data/knowledge_base.txt`, 39 rules; several are "as summarised in the brief").
 6. Confirm the proposed extra fields in `docs/formats.md` (`all_walking`, `major_bleeding`, `burns`, `fracture_suspected`, `conscious`, `ambulance_requested`, `cashless_requested`, `speed_kmh`, `voice_on_line`, `nothing_found`, hospital `general_surgery` and `casualty`).
-
-## Suggested commits (run by hand, in order)
-
-```powershell
-git add .gitignore requirements.txt && git commit -m "Dependencies for rules engine, simulation and tests"
-git add src/config.py src/models.py src/digipin.py src/corridor.py scripts/build_corridor.py data/corridor.json data/cache && git commit -m "Corridor model, chainage and ETA, DIGIPIN"
-git add scripts/build_hospitals.py scripts/__init__.py data/hospitals.json data/units.json && git commit -m "Hospitals and units (capabilities assumed)"
-git add rules scripts/build_rules.py src/engine && git commit -m "Decision tables and rules engine with trace"
-git add src/tools.py src/simulator.py src/agent.py src/server.py data/scenarios.json data/knowledge_base.txt scripts/run_scenario.py scripts/check_eta.py && git commit -m "Simulator, guardrailed tools, server, report parser"
-git add web && git commit -m "Corridor front end, intake, case table, hospital board"
-git add scripts/compare_policies.py scripts/coverage.py scripts/stress.py scripts/measure_latency.py scripts/audit_interchanges.py scripts/mci_report.py results && git commit -m "Policy comparison, coverage, stress cases, latency"
-git add tests src/evaluate.py data/parser_eval.json && git commit -m "Tests and parser evaluation"
-git add README.md STATUS.md docs && git commit -m "README, assumptions, formats, status"
-git add -A && git commit -m "Remove logistics leftovers from LogiFlow Sentinel"
-```

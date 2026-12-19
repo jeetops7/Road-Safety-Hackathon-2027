@@ -67,7 +67,7 @@ Even with 6 ambulances, 8 people are still on scene at 150 min.
 - **Two crashes at once:** the E2 reserve keeps one ambulance free. The second crash's first ambulance arrives after 36 min instead of 68.
 - **Interchanges** (`results/interchange_audit.md`): turning points are OSM junctions, with gaps up to 23 km, and no NHAI list to check them against.
 
-**Speed** (`results/latency.md`): `decide()` takes about 1 ms with the pure-Python evaluator or memoised ZEN, and about 19 ms median / 29 ms p99 when every table is evaluated natively (measured on a busy laptop; earlier quiet runs were about 2x faster). Tables load once; no network.
+**Speed** (`results/latency.md`): `decide()` takes about 1 ms with the pure-Python evaluator or memoised ZEN, and 14–19 ms median (p99 29–48 ms, noisy) when every table is evaluated natively, measured on a busy laptop. Tables load once; no network.
 
 **Parser** (`results/parser_eval.md`): the prompt now says any field not explicitly stated is `unknown`, and `unknown` is scored correct exactly when the field is not in the report. Results:
 - Offline (proposes nothing): 69 % field accuracy.

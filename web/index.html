@@ -5,19 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Expressway crash response</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="crash.css">
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="crash.css?v=3">
+<link rel="stylesheet" href="polish.css?v=3">
 </head>
 <body>
 <div id="globe"></div>
 <div class="vignette"></div>
 
-<header class="top">
+<header class="top hbar" id="hbar">
   <div class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 20 10 4M20 20 14 4M12 6v3M12 12v3M12 18v2"/></svg><b>Expressway crash response</b><span>Mumbai–Pune · rules-driven</span></div>
-  <div class="status"><i id="live"></i><span id="tick">19:30</span><em id="retrieval"></em><em id="rengine"></em><em class="simtag">SIMULATED INPUT</em><a class="hlink" href="results.html" target="_blank">Results</a></div>
+  <nav class="layers" id="layers" aria-label="Map filters"></nav>
+  <div class="hright">
+    <div class="status"><i id="live"></i><span id="tick">19:30</span></div>
+    <span class="simbadge" role="status" title="Alarms, unit positions and hospital capabilities are simulated or assumed">SIMULATED INPUT</span>
+    <span class="hsep"></span>
+    <button class="hlink" id="btn-cases" type="button">Case table</button>
+    <a class="hlink" href="hospital.html" target="_blank">Hospital board</a>
+    <a class="hlink" href="results.html" target="_blank">Results</a>
+  </div>
 </header>
-
-<nav class="layers" id="layers" aria-label="Filters"></nav>
 
 <aside class="stats" id="stats"></aside>
 
@@ -44,25 +51,21 @@
       </div>
     </div>
     <button id="btn-inject">Inject</button>
-    <span class="sep"></span>
     <button id="btn-intake">Intake</button>
-    <button id="btn-cases">Case table</button>
-    <a class="dlink" href="hospital.html" target="_blank">Hospital board</a>
-    <a class="dlink" href="results.html" target="_blank">Results</a>
   </div>
   <div class="drow small">
-    <span class="plabel" title="What E3 does when capable care is over 60 min away and no air ambulance is available">E3 mode</span>
+    <span class="plabel">E3 mode</span>
     <nav class="seg small" id="e3mode"></nav>
-    <span class="e3note" id="e3note"></span>
+    <span class="info" tabindex="0" aria-label="Pending clinician review" data-tip="Pending clinician review"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span>
+    <span class="devonly sep"></span>
+    <span class="devonly plabel">Report parser</span>
+    <nav class="devonly seg small" id="engine"></nav>
     <span class="sep"></span>
-    <span class="plabel">Report parser</span>
-    <nav class="seg small" id="engine"></nav>
-    <span class="sep"></span>
-    <span class="simtag2">SIMULATED INPUT</span>
     <button id="btn-reset" class="ghost">Reset</button>
   </div>
 </footer>
 
+<aside class="legend" id="legend"></aside>
 <div class="attr">Imagery © Esri, Maxar, Earthstar Geographics · corridor © OpenStreetMap contributors · <b>SIMULATED INPUT</b>: alarms, unit positions and hospital capabilities are simulated or assumed</div>
 
 <section class="dash" id="dash" hidden>
@@ -102,6 +105,6 @@
 
 <div class="tip" id="tip"></div>
 <script src="vendor/globe.gl.min.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

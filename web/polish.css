@@ -1,0 +1,132 @@
+/* UI polish for screen recording (loaded last; overrides style.css and crash.css). No behaviour changes. */
+
+/* contrast: darker glass and brighter secondary text so panel text meets WCAG AA over satellite imagery */
+:root{--fg2:rgba(235,240,255,.78);--fg3:rgba(235,240,255,.6);--glass:rgba(12,16,24,.86);--glass2:rgba(22,28,40,.9);--hdr:64px}
+.sheet,.stats,.dock,.status,.tip,.layers,.legend,#demobar{background:var(--glass)}
+
+/* ---------- header: logo | filter chips | clock, SIMULATED badge, page links ---------- */
+.top.hbar{position:fixed;top:14px;left:20px;right:20px;display:flex;align-items:center;gap:10px;z-index:6;pointer-events:none}
+.hbar>*{pointer-events:auto}
+.hbar .mark{flex:none;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.hbar .layers{position:static;transform:none;flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;
+  padding:5px 8px;border-radius:22px;border:1px solid var(--line);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.layers .lgrp{display:flex;align-items:center;gap:2px;padding:0 4px}
+.layers .lgrp+.lgrp{border-left:1px solid var(--line);padding-left:6px}
+.layers .lt{display:inline;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);margin:0 4px 0 2px}
+.chipbtn{padding:6px 8px;gap:5px;font-size:.74rem;color:var(--fg2)}
+.chipbtn em{display:inline}
+.chipbtn.cov{border:1px solid rgba(94,224,160,.35)}
+.chipbtn.cov.on{background:rgba(94,224,160,.14);border-color:rgba(94,224,160,.6)}
+.cleg{display:inline-flex;align-items:center;gap:4px;margin-left:6px;font-size:.66rem;color:var(--fg2);font-family:var(--mono)}
+.cleg i{display:inline-block;width:10px;height:4px;border-radius:2px;opacity:1!important;box-shadow:none!important;margin-left:4px}
+.hright{flex:none;display:flex;align-items:center;gap:8px}
+.hright .status{padding:7px 14px;white-space:nowrap}
+.simbadge{font-size:.66rem;font-weight:700;letter-spacing:.07em;color:#FFC266;background:rgba(40,28,8,.85);border:1px solid rgba(255,179,64,.65);border-radius:99px;padding:6px 11px;white-space:nowrap;cursor:default;user-select:none}
+.hsep{width:1px;height:22px;background:var(--line)}
+.hlink{font:inherit;font-size:.76rem;color:var(--fg);text-decoration:none;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--glass);backdrop-filter:var(--blur);cursor:pointer;white-space:nowrap}
+.hlink:hover{background:rgba(255,255,255,.14)}
+@media(max-width:2100px){.hbar .mark span{display:none}}
+@media(max-width:1500px){.chipbtn em{display:none}.layers .lt{display:none}.chipbtn{padding:5px 7px;font-size:.72rem}.cleg{margin-left:2px;gap:2px}.hlink{padding:6px 9px;font-size:.72rem}.hright .status{padding:6px 10px}.hright{gap:6px}}
+
+/* panels sit under the (possibly two-line) header */
+.sheet{top:calc(var(--hdr) + 12px)}
+#demobar{top:calc(var(--hdr) + 12px)}
+
+/* ---------- dock: simulation controls only ---------- */
+.devonly{display:none!important}
+body.dev .devonly{display:flex!important}
+body.dev span.devonly{display:inline-block!important}
+.info{display:inline-flex;align-items:center;color:#FFC266;cursor:help;padding:2px}
+.dock{bottom:30px}
+.attr{left:50%;transform:translateX(-50%);bottom:7px;white-space:nowrap;font-size:.6rem;color:rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.9)}
+
+/* ---------- stats ---------- */
+.stat .n.nd{font-size:.95rem;font-weight:500;letter-spacing:0;color:var(--fg2)}
+.stat .l small{display:block;font-size:.64rem;color:var(--fg3);margin-top:2px}
+.stat .l{color:var(--fg2)}
+
+/* ---------- map pins ---------- */
+/* labels on hover only, except scenes and units busy on a case (class "keep"); overlapping ones are hidden by declutter() */
+.pin .lab{opacity:0!important;visibility:hidden;pointer-events:none}
+.pin:hover .lab,.pin.keep:not(.hidelab) .lab{opacity:1!important;visibility:visible}
+.pin:hover{z-index:20}
+body.near .pin.unit .lab{opacity:0}
+.pin.unit .lab{font-size:11px;padding:3px 9px;background:rgba(8,12,20,.88)}
+.pin.unit i{border:1.5px solid rgba(4,8,14,.9)}
+.pin.unit.b108 i{width:24px;left:-12px;border-radius:99px;font-size:8px;letter-spacing:-.02em}
+.pin.hosp i{width:16px;height:16px;left:-8px;top:-8px;border-radius:50%;background:#fff;color:#1E5FD0;border:2px solid #1E5FD0;font-style:normal;font-weight:800;font-size:9px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 6px rgba(0,0,0,.6)}
+.pin.hosp.stale i{background:#C9CED8;color:#5B6372;border-color:#5B6372}
+.pin.scene i{width:18px;height:18px;left:-9px;top:-9px;border-radius:4px;transform:rotate(45deg);background:var(--red);border:2px solid #fff;color:#fff;font-style:normal;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px rgba(255,92,77,.9)}
+.pin.scene.provisional i{background:var(--amber);box-shadow:0 0 16px rgba(255,179,64,.9);color:#0A0D14}
+.pin.scene:hover i{transform:rotate(45deg) scale(1.2)}
+.pin.scene .lab{left:16px;font-size:12px;font-weight:700;background:rgba(40,8,6,.9);border-color:rgba(255,92,77,.6)}
+.pin.bestnext .lab{opacity:0!important;visibility:hidden}
+.pin.bestnext:hover .lab{opacity:1!important;visibility:visible}
+
+/* legend */
+.legend{position:fixed;left:20px;bottom:30px;z-index:4;border-radius:16px;border:1px solid var(--line);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);font-size:.74rem;color:var(--fg2);max-width:250px}
+.legend .lhead{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:16px;padding:8px 14px;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--fg2);width:calc(100% - 28px)}
+.legend .lbody{padding:2px 14px 12px;display:grid;gap:6px}
+.legend .lbody>div{display:flex;align-items:center;gap:10px;line-height:1.3}
+.legend .lsym{display:inline-block;position:relative;width:26px;height:18px;flex:none}
+.legend .lsym i{left:50%!important;top:50%!important;transform:translate(-50%,-50%);pointer-events:none}
+.legend .lsym.scene i{transform:translate(-50%,-50%) rotate(45deg)}
+.legend .lline{display:inline-flex;flex-direction:column;gap:3px;width:26px;flex:none}
+.legend .lline i{display:block;height:3px;border-radius:2px}
+.legend .lnote{display:block!important;font-size:.68rem;color:var(--fg3);margin-top:2px}
+.legend .lnote b{font-weight:600;color:#fff}
+.stats{top:calc(50% - 30px)}
+
+/* ---------- incidents ---------- */
+.none{font-size:.8rem;color:var(--fg3);padding:4px 4px 8px}
+.inc.done{opacity:.72;padding:12px 16px}
+.log span:last-child{color:var(--fg2)}
+
+/* ---------- rule chips by family ---------- */
+.rchip{font-weight:600;border:1px solid transparent}
+.rchip.f-T{background:rgba(230,120,120,.16);color:#F2A7A7;border-color:rgba(230,120,120,.3)}
+.rchip.f-P{background:rgba(222,180,90,.16);color:#EBCB86;border-color:rgba(222,180,90,.3)}
+.rchip.f-E{background:rgba(170,140,230,.17);color:#C8B5F2;border-color:rgba(170,140,230,.32)}
+.rchip.f-H{background:rgba(90,190,170,.16);color:#8FDCCB;border-color:rgba(90,190,170,.3)}
+.rchip.f-M{background:rgba(110,160,235,.17);color:#A9C6F5;border-color:rgba(110,160,235,.32)}
+
+/* ---------- agent trace ---------- */
+.flegend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.7rem;color:var(--fg2);margin:4px 2px 14px}
+.flegend>span{display:inline-flex;align-items:center;gap:5px}
+.tcase{margin-bottom:18px}
+.tch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tch h3{font-size:1.08rem;font-weight:600;margin-right:4px}
+.tmeta{font-size:.74rem;color:var(--fg2);margin:6px 0 4px}
+.tev{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3)}
+.tev:after{content:"";flex:1;height:1px;background:var(--line)}
+.dl{display:flex;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.05)}
+.dl.new{opacity:0;animation:rise .45s var(--ease) forwards}
+.dl.err .dx{color:#FF9C92}
+.dic{flex:none;width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.07);color:var(--fg2);margin-top:1px}
+.dic.k-dispatch{color:#FFC266;background:rgba(255,179,64,.12)}
+.dic.k-hospital,.dic.k-need{color:#8FDCCB;background:rgba(90,190,170,.13)}
+.dic.k-prealert{color:#8FDCCB;background:rgba(90,190,170,.13)}
+.dic.k-escalate{color:#C8B5F2;background:rgba(170,140,230,.14)}
+.dic.k-merge{color:#A9C6F5;background:rgba(110,160,235,.14)}
+.dic.k-notify,.dic.k-corridor,.dic.k-volunteers{color:#D6DCE8}
+.dm{flex:1;min-width:0}
+.dh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dt{font-family:var(--mono);font-size:.7rem;color:var(--fg3)}
+.dx{font-size:.84rem;line-height:1.45;color:var(--fg);margin-top:3px}
+.db{font-size:.74rem;line-height:1.4;color:var(--fg3);margin-top:2px}
+.simtag3{font-size:.6rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#FFC266;border:1px solid rgba(255,179,64,.45);border-radius:99px;padding:1px 6px}
+.tdet{margin-top:4px}
+.tdet summary{font-size:.68rem;color:var(--fg3);cursor:pointer;list-style:none;display:inline-block}
+.tdet summary::-webkit-details-marker{display:none}
+.tdet summary:before{content:"▸ "}
+.tdet[open] summary:before{content:"▾ "}
+.tdet .raw{font-family:var(--mono);font-size:.64rem;line-height:1.5;color:rgba(200,206,218,.62);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:5px;word-break:break-all}
+.tdet .raw span{color:rgba(220,226,238,.8)}
+#globe{right:-9vw}
+@media(max-height:820px){.legend .lbody{grid-template-columns:1fr 1fr;column-gap:12px}.legend{max-width:360px}.legend .lnote,.legend .lbody>div:nth-last-child(2){grid-column:1/-1}.stats{top:calc(var(--hdr) + 12px);transform:none}}
+/* audit log: action and time on one line, the sentence below, full width */
+.log.au{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center}
+.log.au span:last-child{grid-column:1/-1;margin:0;text-align:left;line-height:1.45}
+@media(max-width:1500px){.legend{max-width:282px;font-size:.68rem}.legend .lbody{column-gap:8px;gap:4px}.legend .lsym{width:22px}.legend .lnote{font-size:.62rem}.legend{bottom:22px}}
+.pin.flip .lab{left:auto;right:12px}
+.pin.scene.flip .lab{right:16px}

@@ -9,15 +9,18 @@ const CW = {pune_bound:'Pune-bound', mumbai_bound:'Mumbai-bound'};
 const STAT_LABEL = {provisional:'Provisional', confirmed:'Confirmed', false_alarm:'False alarm', closed:'Closed'};
 const CRASH = ['head_on','rear_end','side','rollover','pedestrian','run_off','unknown'];
 
-const STORE = 'crash.layers';
-const layers = Object.assign({prov: true, conf: true, done: false, ambulance: true, patrol: true, crane: true, fire_service: true, hospitals: true, coverage: false},
-  (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })());
-const LAYER_GROUPS = [['Cases', [['prov','Provisional','#FFB340'], ['conf','Confirmed','#FF5C4D'], ['done','Closed','#8A93A6']]],
-  ['Units', [['ambulance','Ambulance'], ['patrol','Patrol'], ['crane','Crane'], ['fire_service','Fire']]],
-  [null, [['hospitals','Hospitals']]]];
+const STORE = 'crash.layers2';
+const layers = Object.assign({open: true, done: true, ambulance: true, amb108: true, patrol: true, crane: true, fire_service: true, hospitals: true, scene: true, coverage: false},
+  (() => { try { const v = JSON.parse(localStorage.getItem('crash.layers2')) || {}; return v; } catch { return {}; } })());
+// Layers card rows: key, label, marker class, glyph
+const LAYER_ROWS = [['ambulance', 'Ambulance', 'unit s-available', 'A'], ['amb108', '108 ambulance', 'unit s-available b108', '108'], ['patrol', 'Patrol', 'unit s-available', 'P'],
+  ['crane', 'Crane', 'unit s-available', 'C'], ['fire_service', 'Fire', 'unit s-available', 'F'], ['hospitals', 'Hospital', 'hosp', 'H'], ['scene', 'Crash scene', 'scene confirmed', '!']];
+let layersOpen = false;  // the Layers card starts collapsed
 const DEV = new URLSearchParams(location.search).get('dev') === '1';  // ?dev=1 shows developer switches (report parser)
 if (DEV) document.body.classList.add('dev');
-const caseKey = (c) => (c.status === 'provisional' ? 'prov' : c.status === 'confirmed' ? 'conf' : 'done');
+const isOpen = (c) => c.status === 'provisional' || c.status === 'confirmed';
+const caseKey = (c) => (isOpen(c) ? 'open' : 'done');
+const unitKey = (u) => (is108(u) ? 'amb108' : u.type);
 let S = null, picked = null, tab = 'incidents', fresh = false, busy = false, query = '', covData = null, covAsked = false;
 const pins = new Map();
 const BUSY = new Map([['dispatched', 'en route'], ['on_scene', 'on scene'], ['transporting', 'to hospital']]);
@@ -25,7 +28,7 @@ const is108 = (u) => !!u.backup_108 || u.unit_id === 'AMB-108';
 const shortUnit = (u) => (u.backup_108 ? '108 ' + (u.name.split(', ')[1] || '').split(' (')[0] : u.unit_id === 'AMB-108' ? '108 ambulance' : u.name.split(' (')[0]);
 const caseLabel = (id) => 'Case ' + String(id).replace(/^CASE-/, '');
 const FAM = {T: 'Triage', P: 'Provisional', E: 'Escalation', H: 'Hospital', M: 'Merge'};
-const rchip = (r) => `<span class="rchip f-${esc(String(r)[0])}" title="${esc(FAM[String(r)[0]] || '')} rule">${esc(r)}</span>`;
+const rchip = (r) => `<span class="rchip f-${esc(String(r)[0])}" title="${esc(FAM[String(r)[0]] || 'Rule')}">${esc(r)}</span>`;
 const plain = (t) => String(t ?? '').replace(/->/g, '→').replace(/CASE-(\d+)/g, 'Case $1');
 
 // ---------- globe: starts over the expressway ----------
@@ -53,8 +56,9 @@ ctl.addEventListener('change', () => { const a = world.pointOfView().altitude; d
 world.renderer().setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 const fit = () => world.width(Math.round(innerWidth * 1.09)).height(innerHeight);
 // panels sit under the header, which can wrap to two lines on narrow screens
-const hdrObs = new ResizeObserver(() => document.documentElement.style.setProperty('--hdr', Math.round($('#hbar').getBoundingClientRect().bottom) + 'px'));
-hdrObs.observe($('#hbar'));  // the globe is shifted 9vw left (CSS); widen it so no strip is left uncovered
+// the right panel stops above the dock: reserve the dock's height
+const dockObs = new ResizeObserver(() => document.documentElement.style.setProperty('--dock', Math.round(innerHeight - $('#dock').getBoundingClientRect().top) + 'px'));
+dockObs.observe($('#dock')); addEventListener('resize', () => dockObs.observe($('#dock')));  // the globe is shifted 9vw left (CSS); widen it so no strip is left uncovered
 addEventListener('resize', fit); fit();
 document.body.classList.add('near', 'mid');
 
@@ -96,18 +100,18 @@ function pinData() {
     out.push(o);
   }
   for (const c of S.cases) {
-    if (!(c.status === 'provisional' || c.status === 'confirmed') || !layers[caseKey(c)]) continue;
+    if (!isOpen(c) || !layers.scene || !layers.open) continue;
     const o = pin('c' + c.case_id, `pin scene ${c.status} keep`); o.lat = c.lat; o.lng = c.lon; o.prio = 0;
     o.el.innerHTML = `<i>!</i><span class="lab">${esc(caseLabel(c.case_id))}</span>`;
-    showTip(o.el.querySelector('i'), `<b>${esc(caseLabel(c.case_id))}</b><br><span>${esc(STAT_LABEL[c.status])} · ${esc(c.severity)}<br>km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}<br>SIMULATED INPUT</span>`);
+    showTip(o.el.querySelector('i'), `<b>${esc(caseLabel(c.case_id))}</b><br><span>${esc(STAT_LABEL[c.status])} · ${esc(c.severity)}<br>km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}</span>`);
     out.push(o);
   }
   for (const u of S.units) {
-    if (!layers[u.type]) continue;
+    if (!layers[unitKey(u)]) continue;
     const engaged = BUSY.has(u.status);
     const o = pin('u' + u.unit_id, `pin unit s-${u.status}${is108(u) ? ' b108' : ''}${engaged ? ' keep' : ''}`); o.lat = u.lat; o.lng = u.lon; o.prio = u.status === 'on_scene' ? 1 : u.status === 'transporting' ? 2 : u.type === 'ambulance' ? 3 : 4;
     o.el.innerHTML = `<i>${is108(u) ? '108' : UGLYPH[u.type]}</i><span class="lab">${esc(shortUnit(u))}${engaged ? ' · ' + BUSY.get(u.status) : ''}</span>`;
-    showTip(o.el.querySelector('i'), `<b>${esc(u.name)}</b><br><span>${esc(u.status.replace('_', ' '))}${u.case_id ? ' · ' + esc(u.case_id) : ''}${u.eta_remaining_min != null ? ' · ' + u.eta_remaining_min + ' min left' : ''}<br>km ${u.chainage_km.toFixed(1)} ${esc(CW[u.carriageway])}<br>SIMULATED position · base site ASSUMED</span>`);
+    showTip(o.el.querySelector('i'), `<b>${esc(u.name)}</b><br><span>${esc(u.status.replace('_', ' '))}${u.case_id ? ' · ' + esc(u.case_id) : ''}${u.eta_remaining_min != null ? ' · ' + u.eta_remaining_min + ' min left' : ''}<br>km ${u.chainage_km.toFixed(1)} ${esc(CW[u.carriageway])}<br>Base site assumed</span>`);
     out.push(o);
   }
   return out;
@@ -115,11 +119,13 @@ function pinData() {
 
 // Keep only non-overlapping labels: scene first, then on-scene, transporting, en-route units. Others show on hover.
 function declutter() {
+  const marks = [...document.querySelectorAll('.pin.scene i')].map((i) => ({r: i.getBoundingClientRect(), pin: i.parentElement})).filter((m) => m.r.width);  // never cover a crash scene
   const shown = [];
   const els = [...pins.values()].filter((o) => o.el.isConnected && o.el.classList.contains('keep')).sort((a, b) => (a.prio ?? 9) - (b.prio ?? 9));
   for (const o of els) {
     const lab = o.el.querySelector('.lab'); if (!lab) continue;
-    const clash = (r) => shown.some((q) => !(r.right + 4 < q.left || r.left - 4 > q.right || r.bottom + 2 < q.top || r.top - 2 > q.bottom));
+    const near = (r, q) => !(r.right + 4 < q.left || r.left - 4 > q.right || r.bottom + 2 < q.top || r.top - 2 > q.bottom);
+    const clash = (r) => shown.some((q) => near(r, q)) || marks.some((m) => m.pin !== o.el && near(r, m.r));
     o.el.classList.remove('flip');  // hidden labels keep their layout (visibility), so they measure the same
     let r = lab.getBoundingClientRect();
     if (!r.width) continue;
@@ -146,10 +152,10 @@ function paintGlobe() {
       paths.push({pts: [line[i], line[i + 1]], color: col, w: 7});
     }
   }
-  for (const u of S.units) if (u.route && u.route.length > 1 && layers[u.type]) paths.push({pts: u.route, color: u.type === 'ambulance' ? 'rgba(255,255,255,.95)' : 'rgba(255,179,64,.9)', w: 4, dash: u.status === 'dispatched' ? 0.02 : 0});
+  for (const u of S.units) if (u.route && u.route.length > 1 && layers[unitKey(u)]) paths.push({pts: u.route, color: u.type === 'ambulance' ? 'rgba(255,255,255,.95)' : 'rgba(255,179,64,.9)', w: 4, dash: u.status === 'dispatched' ? 0.02 : 0});
   world.pathsData(paths);
   world.htmlElementsData(pinData());
-  const vis = S.cases.filter((c) => layers[caseKey(c)] && c.status !== 'false_alarm' || (c.status === 'false_alarm' && layers.done));
+  const vis = S.cases.filter((c) => layers[caseKey(c)]);
   const rings = vis.filter((c) => c.status === 'provisional' || c.status === 'confirmed').map((c) => ({lat: c.lat, lng: c.lon, rgb: hex(SEV[c.severity.toUpperCase()] || SEV.CRITICAL), r: 0.12, period: 1800}));
   for (const v of S.volunteer_alerts) rings.push({lat: S.cases.find((c) => c.case_id === v.case_id)?.lat ?? 0, lng: S.cases.find((c) => c.case_id === v.case_id)?.lon ?? 0, rgb: '94,224,160', r: 0.25, period: 2600});
   world.ringsData(rings);
@@ -180,30 +186,35 @@ function setBusy(b) {
 
 // ---------- render ----------
 function render() {
-  $('#tick').textContent = `${S.clock_hm} IST${S.night ? ' · night' : ''} · +${S.tick} min`;
+  $('#tick').textContent = `${S.clock_hm} IST${S.night ? ' · night' : ''}`;
   const k = S.kpis;
+  const dash = (v, unit) => (v == null ? '–' : v + unit);
   $('#stats').innerHTML = [
-    ['Active cases', k.active_cases, k.active_cases ? 'hot' : ''], ['Units free', `${k.units_free}/${k.units_total}`, ''],
-    ['Median time to scene', k.median_time_to_scene == null ? null : k.median_time_to_scene + ' min', '', '(this session)'],
-    ['Median crash to care', k.median_crash_to_care == null ? null : k.median_crash_to_care + ' min', '', '(this session)'],
-    ['Capable hospital ≤ 60 min', k.pct_capable_within_60 == null ? null : k.pct_capable_within_60 + '%', '', '(this session)'],
-  ].map(([l, n, c, sub]) => `<div class="stat ${c}"><div class="n ${n == null ? 'nd' : ''}">${n == null ? 'No data yet' : n}</div><div class="l">${l}${sub ? `<small>${sub}</small>` : ''}</div></div>`).join('');
+    ['Active cases', k.active_cases, k.active_cases ? 'hot' : ''], ['Units free', `${k.units_free} / ${k.units_total}`, ''],
+    ['Median time to scene', dash(k.median_time_to_scene, ' min'), ''], ['Median crash to care', dash(k.median_crash_to_care, ' min'), ''],
+  ].map(([l, n, c]) => `<div class="srow ${c}"><span>${l}</span><b>${n}</b></div>`).join('');
   if (!S.scenarios.some((e) => e.event_id === picked)) picked = S.scenarios.length ? S.scenarios[0].event_id : null;
   paintMenu();
   $('#btn-inject').disabled = busy || !S.scenarios.length;
   const st = S.settings;
-  $('#e3mode').innerHTML = st.e3_modes.map((m) => `<button data-m="${m}" class="${m === st.e3_mode ? 'on' : ''}" title="${esc(st.e3_mode_labels[m])}">${m === 'unstable_only' ? 'unstable only' : m}</button>`).join('');
+  $('#e3mode').innerHTML = st.e3_modes.map((m) => `<button data-m="${m}" class="${m === st.e3_mode ? 'on' : ''}" title="${esc(st.e3_mode_labels[m].replace(/\s*\(pending clinician review\)/i, ''))}">${m === 'unstable_only' ? 'unstable only' : m}</button>`).join('');
   $('#engine').innerHTML = S.engines.map((e) => `<button data-e="${e}" class="${e === S.engine ? 'on' : ''}">${ENGINE_LABEL[e]}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   paintLayers(); paintGlobe(); pane();
 }
 
 function paintLayers() {
-  const cnt = (k) => k in {prov:1, conf:1, done:1} ? S.cases.filter((c) => caseKey(c) === k).length
-    : ['ambulance','patrol','crane','fire_service'].includes(k) ? S.units.filter((u) => u.type === k).length : k === 'hospitals' ? S.hospitals.length : null;
-  const chip = (d) => { const n = cnt(d[0]); return `<button class="chipbtn ${layers[d[0]] ? 'on' : ''} ${n === 0 ? 'zero' : ''}" data-k="${d[0]}" aria-pressed="${!!layers[d[0]]}">${d[2] ? `<i style="background:${d[2]}"></i>` : ''}${d[1]}${n == null ? '' : `<em>${n}</em>`}</button>`; };
-  $('#layers').innerHTML = LAYER_GROUPS.map(([label, defs]) => `<div class="lgrp">${label ? `<span class="lt">${label}</span>` : ''}${defs.map(chip).join('')}</div>`).join('') +
-    `<div class="lgrp"><button class="chipbtn cov ${layers.coverage ? 'on' : ''}" data-k="coverage" aria-pressed="${!!layers.coverage}">Coverage<span class="cleg"><i style="background:#5EE0A0"></i>≤10<i style="background:#FFB340"></i>10–20<i style="background:#FF5C4D"></i>&gt;20 min</span></button></div>`;
+  const n = (k) => k === 'hospitals' ? S.hospitals.length : k === 'scene' ? S.cases.filter(isOpen).length : S.units.filter((u) => unitKey(u) === k).length;
+  const box = (k) => `<input type="checkbox" data-k="${k}" ${layers[k] ? 'checked' : ''} aria-label="Show ${k}">`;
+  const head = `<button class="lhead" aria-expanded="${layersOpen}">Layers <span>${layersOpen ? '▾' : '▸'}</span></button>`;
+  if (!layersOpen) { $('#layers').innerHTML = head; return; }
+  $('#layers').innerHTML = head + `<div class="lbody">
+    ${LAYER_ROWS.map(([k, label, cls, g]) => `<label class="lrow"><span class="lsym pin ${cls}"><i>${g}</i></span><span class="lname">${label}</span><span class="lcount">${n(k)}</span>${box(k)}</label>`).join('')}
+    <div class="lrow cases"><span class="lname">Cases</span><label>${box('open')} Open</label><label>${box('done')} Closed</label></div>
+    <label class="lrow"><span class="lname">Coverage</span>${box('coverage')}</label>
+    ${layers.coverage ? '<div class="lscale"><span><i style="background:#5EE0A0"></i>≤ 10 min</span><span><i style="background:#FFB340"></i>10–20</span><span><i style="background:#FF5C4D"></i>&gt; 20</span></div>' : ''}
+    <div class="lkey"><span><i style="background:#5EE0A0"></i>free</span><span><i style="background:#FFB340"></i>en route</span><span><i style="background:#FF5C4D"></i>on scene</span><span><i style="background:#fff"></i>to hospital</span></div>
+  </div>`;
 }
 
 function pane() {
@@ -218,26 +229,28 @@ function goldenHtml(c) {
   const m = Math.round(c.golden_clock_min);
   return `<span class="gh ${c.golden_clock_running ? 'run' : ''}">${c.golden_clock_running ? '⏱ ' : '✔ '}${m} min${m > 60 ? ' (over the golden hour)' : ''}</span>`;
 }
+const DOT = {provisional: '#FFB340', confirmed: '#FF5C4D', false_alarm: '#8A93A6', closed: '#8A93A6'};
 function caseCard(c) {
-  const col = SEV[c.severity.toUpperCase()] || SEV.CRITICAL, open = c.status === 'provisional' || c.status === 'confirmed';
+  const col = SEV[c.severity.toUpperCase()] || SEV.CRITICAL, open = isOpen(c);
+  const n = c.casualties_reported;
+  const extra = [c.carriageway_unconfirmed ? 'carriageway unconfirmed' : '', c.possible_duplicate ? 'possible duplicate' : '', c.trust_flag ? 'low trust' : ''].filter(Boolean);
   return `<div class="inc ${open ? '' : 'done'}" data-fly="${c.lat},${c.lon}">
-      <div class="row"><span class="sev" style="background:${col};box-shadow:0 0 10px ${col}"></span><h4>${esc(caseLabel(c.case_id))} · ${esc(c.crash_type.replace('_', ' '))}</h4>
-        ${c.provisional ? '<span class="tag badge-prov">Provisional</span>' : `<span class="tag ${c.status === 'confirmed' ? 'ok' : ''}">${esc(STAT_LABEL[c.status])}</span>`}
-        ${c.possible_duplicate ? '<span class="tag warn">possible duplicate</span>' : ''}</div>
-      <div class="meta">km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}${c.carriageway_unconfirmed ? ' (carriageway unconfirmed)' : ''} · ${esc(c.severity)} · ${c.casualties_reported} casualt${c.casualties_reported === 1 ? 'y' : 'ies'} · ${esc(c.sources_label)}</div>
-      ${open ? `<div class="meta">${goldenHtml(c)} ${c.target_hospital_name ? ' → ' + esc(c.target_hospital_name) : ''}</div>` : ''}
-      <div class="meta">${c.simulated ? '<span class="tag warn">SIMULATED INPUT</span> ' : ''}<span class="tag">${esc(c.location_method.replace('_', ' '))} ±${Math.round(c.accuracy_m)} m</span> ${c.trust_flag ? '<span class="tag red">low trust flag</span>' : ''}</div>
+      <div class="row"><span class="sev" style="background:${DOT[c.status]}" title="${esc(STAT_LABEL[c.status])}"></span><h4>${esc(caseLabel(c.case_id))} · ${esc(cap(c.crash_type.replace('_', '-')))}</h4>
+        <span class="sevtxt" style="color:${open ? col : 'var(--fg2)'}">${esc(c.severity)}<em>${esc(STAT_LABEL[c.status])}</em></span></div>
+      <div class="meta">km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])} · ${n} casualt${n === 1 ? 'y' : 'ies'} · ${esc(c.sources_label)}${extra.length ? ` · <span class="warn">${esc(extra.join(' · '))}</span>` : ''}</div>
+      ${open ? `<div class="meta eta">${goldenHtml(c)}${c.target_hospital_name ? ' → ' + esc(c.target_hospital_name) : ''}</div>` : ''}
       <div class="rules">${c.rules_fired.map(rchip).join('')}</div></div>`;
 }
+const cap = (t) => String(t).replace(/^./, (ch) => ch.toUpperCase());
 function incidents() {
   if (!S.cases.length) return `<div class="empty"><b>No cases yet</b>Press ▶ Demo, inject a scenario, or post a call from Intake.</div>`;
-  const open = S.cases.filter((c) => c.status === 'provisional' || c.status === 'confirmed').reverse();
-  const closed = S.cases.filter((c) => !(c.status === 'provisional' || c.status === 'confirmed')).reverse();
+  const open = S.cases.filter(isOpen).reverse();
+  const closed = S.cases.filter((c) => !isOpen(c)).reverse();
   const ops = S.operator_queue.length ? S.operator_queue.slice(-4).reverse().map((q) => `<div class="log"><span class="tag warn">Operator</span><span>${esc(plain(q.reason))}</span></div>`).join('') : '';
   const log = S.audit.length ? S.audit.slice(0, 8).map((a) => `<div class="log au"><span class="tag">${esc(a.action.replace(/_/g, ' '))}</span><b>${esc(a.time)} ${esc(caseLabel(a.case_id))}</b><span>${esc(plain(a.details))}</span></div>`).join('') : '';
-  return `<div class="eyebrow">Open (${open.length})</div>${open.length ? open.map(caseCard).join('') : '<div class="none">No open cases.</div>'}
-    <div class="eyebrow">Closed (${closed.length})</div>${closed.length ? closed.map(caseCard).join('') : '<div class="none">None closed yet.</div>'}
-    ${ops ? `<div class="eyebrow">Needs a human</div>${ops}` : ''}${log ? `<div class="eyebrow">Audit log (simulated clock)</div>${log}` : ''}`;
+  return (layers.open ? `<div class="eyebrow">Open (${open.length})</div>${open.length ? open.map(caseCard).join('') : '<div class="none">No open cases.</div>'}` : '') +
+    (layers.done ? `<div class="eyebrow">Closed (${closed.length})</div>${closed.length ? closed.map(caseCard).join('') : '<div class="none">None closed yet.</div>'}` : '') +
+    `${ops ? `<div class="eyebrow">Needs a human</div>${ops}` : ''}${log ? `<div class="eyebrow">Audit log</div>${log}` : ''}`;
 }
 
 // ---------- agent trace: one plain-English line per decision ----------
@@ -287,9 +300,9 @@ function sentence(st, x, cid) {
     case 'dispatch_unit': return {text: `${x.U(a.unit_id)} sent to ${C}, arriving in about ${r(a.eta_min ?? o.eta_min)} min`};
     case 'select_hospital': return {text: `Patient goes to ${o.name || x.H(a.hospital_id)}, about ${r(a.eta_min)} min from the scene${a.e3 ? '; stabilise there first, then transfer (E3)' : ''}`};
     case 'prealert_hospital': return {text: `${x.H(a.hospital_id)} pre-alerted so the trauma team is ready`};
-    case 'notify_caller': return {text: `Caller told help is on the way: “${plain(a.message || '').slice(0, 90)}”`, sim: true};
-    case 'request_corridor': return {text: `Traffic control asked to keep the lane clear at km ${Number(a.chainage_km).toFixed(0)}`, sim: true};
-    case 'alert_volunteers': return {text: `Trained volunteers within ${a.radius_km ?? o.radius_km} km ahead of the scene alerted`, sim: true};
+    case 'notify_caller': return {text: `Caller message logged (no SMS sent): “${plain(a.message || '').slice(0, 90)}”`};
+    case 'request_corridor': return {text: `Lane-clear request to traffic control logged for km ${Number(a.chainage_km).toFixed(0)} (not sent)`};
+    case 'alert_volunteers': return {text: `Volunteer alert logged for trained volunteers within ${a.radius_km ?? o.radius_km} km ahead of the scene (not sent)`};
     case 'escalate_to_operator': return {text: `Handed to the operator: ${x.clean(a.reason).replace(/^./, (ch) => ch.toLowerCase())}`};
     case 'release_unit': return {text: `${x.U(a.unit_id)} released from ${C}`};
     case 'flag_trust': return {text: `Low reporter trust (${o.reporter_trust}): flagged for the operator; dispatch is not blocked`};
@@ -316,8 +329,9 @@ function decisions(inv, x) {
     const rid = ruleOf(st);
     const s2 = sentence(st, x, cid);
     const because = rid && why[rid] ? x.clean(why[rid].thought) : '';
+    const dup = because && s2.text.toLowerCase().includes(because.toLowerCase().slice(0, 30));  // the sentence already says why
     out.push({rules: [rid || (st.tool === 'merge_case' ? 'M1' : null)].filter(Boolean), kind: TOOL_KIND[st.tool] || 'rule', text: s2.text, sim: s2.sim, err: s2.err,
-      because, details: [...(rid && why[rid] ? [why[rid]] : []), ...pend, st]});
+      because: dup ? '' : because, details: [...(rid && why[rid] ? [why[rid]] : []), ...pend, st]});
     if (rid) delete why[rid];
     pend = [];
   }
@@ -334,12 +348,11 @@ function detailsHtml(steps) {
 
 function trace() {
   if (!S.investigations.length) return `<div class="empty"><b>No decisions yet</b>When an alarm arrives the engine merges it, triages it with decision tables and cites the rule behind every decision.</div>`;
-  const legend = `<div class="flegend">${Object.entries(FAM).map(([k, v]) => `<span><span class="rchip f-${k}">${k}</span>${v}</span>`).join('')}</div>`;
   const engine = S.rules_engine === 'zen' ? 'ZEN' : 'fallback';
   const order = [], byCase = new Map();
   for (const inv of S.investigations) { const id = inv.event.case_id; if (!byCase.has(id)) { byCase.set(id, []); order.push(id); } byCase.get(id).push(inv); }
   const newest = S.investigations[0];
-  return legend + order.map((cid) => {
+  return order.map((cid) => {
     const invs = byCase.get(cid), c = S.cases.find((k) => k.case_id === cid), x = traceCtx();
     const mode = invs[0].e3_mode || S.settings.e3_mode;
     // build oldest first so a unit's first mention carries its id, then show newest first
@@ -348,12 +361,12 @@ function trace() {
       const label = TRIGGER[trig[0]] || TRIGGER[trig.join(' ')] || plain(trig.join(' '));
       const lines = decisions(inv, x).map((d, i) => `<div class="dl ${d.err ? 'err' : ''} ${fresh && inv === newest ? 'new' : ''}" style="${fresh && inv === newest ? `animation-delay:${i * 80}ms` : ''}">
           <span class="dic k-${d.kind}">${ICON[d.kind] || ICON.rule}</span>
-          <div class="dm"><div class="dh">${d.rules.map(rchip).join('')}<span class="dt">${esc(inv.clock)}</span>${d.sim ? '<span class="simtag3" title="Logged only: no real message or request is sent">simulated</span>' : ''}</div>
+          <div class="dm"><div class="dh">${d.rules.map(rchip).join('')}<span class="dt">${esc(inv.clock)}</span></div>
           <div class="dx">${esc(d.text)}</div>${d.because ? `<div class="db">${esc(d.because)}</div>` : ''}${detailsHtml(d.details)}</div></div>`).join('');
       return `<div class="tev"><span>${esc(inv.clock)} · ${esc(label)}</span></div>${lines}`;
     }).reverse().join('');
-    return `<section class="tcase"><div class="tch"><h3>${esc(caseLabel(cid))}</h3>${c ? `<span class="tag ${c.severity === 'Minor' ? 'ice' : 'red'}">${esc(c.severity)}</span><span class="tag">${esc(STAT_LABEL[c.status])}</span>` : ''}<span class="tag warn">SIMULATED</span></div>
-      <div class="tmeta">Rules engine: ${engine} · E3 mode: ${esc(mode.replace('_', ' '))}${mode === 'unstable_only' ? ' <span class="tag e3">pending clinician review</span>' : ''}</div>${body}</section>`;
+    return `<section class="tcase"><h3 class="tch">${esc([caseLabel(cid), ...(c ? [c.severity, STAT_LABEL[c.status]] : [])].join(' · '))}</h3>
+      <div class="tmeta">Rules engine: ${engine} · E3: ${esc(mode.replace('_', ' '))}</div>${body}</section>`;
   }).join('');
 }
 
@@ -396,7 +409,7 @@ function renderTable() {
     const open = dash.expanded.has(c.case_id);
     const tl = open ? `<tr class="xrow"><td colspan="11"><div class="tlwrap">${c.timeline.map((t) => `<div class="tlrow"><b>${esc(clk(t.t))}</b><span>${esc(t.text)}${t.rule ? `<em>${esc(t.rule)}</em>` : ''}</span></div>`).join('')}</div></td></tr>` : '';
     return `<tr class="row ${open ? 'open' : ''}" data-id="${c.case_id}"><td class="id">${esc(c.case_id)}</td><td>${c.provisional ? '<span class="tag badge-prov">PROVISIONAL</span>' : esc(STAT_LABEL[c.status])}${c.possible_duplicate ? ' <span class="tag warn">dup?</span>' : ''}</td>
-      <td>${esc(c.severity)}</td><td>${esc(c.crash_type.replace('_', ' '))}</td><td>km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}<small style="display:block;color:var(--fg3)">${esc(c.digipin)}</small></td>
+      <td>${esc(c.severity)}</td><td>${esc(c.crash_type.replace('_', ' '))}</td><td>km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}<small style="display:block;color:var(--fg3)">${esc(c.digipin)} · ${esc(c.location_method.replace('_', ' '))} ±${Math.round(c.accuracy_m)} m</small></td>
       <td>${c.casualties_reported}</td><td>${esc(c.sources_label)}</td><td>${c.rules_fired.map(rchip).join(' ')}</td>
       <td>${esc(c.target_hospital_name || '–')}</td><td>${c.golden_hour.crash_to_care == null ? (c.golden_clock_running ? Math.round(c.golden_clock_min) + ' min …' : '–') : Math.round(c.golden_hour.crash_to_care) + ' min'}</td><td class="m">${esc(c.assigned_units.join(', '))}</td></tr>${tl}`;
   }).join('');
@@ -438,11 +451,12 @@ $('#iform').addEventListener('submit', async (e) => {
 });
 
 // ---------- events ----------
-$('#layers').addEventListener('click', async (e) => {
-  const b = e.target.closest('.chipbtn'); if (!b) return;
-  layers[b.dataset.k] = !layers[b.dataset.k];
+$('#layers').addEventListener('click', (e) => { if (e.target.closest('.lhead')) { layersOpen = !layersOpen; paintLayers(); } });
+$('#layers').addEventListener('change', async (e) => {
+  const k = e.target.dataset.k; if (!k) return;
+  layers[k] = e.target.checked;
   try { localStorage.setItem(STORE, JSON.stringify(layers)); } catch {}
-  if (b.dataset.k === 'coverage' && layers.coverage && !covAsked) { covAsked = true; covData = await api('coverage'); }
+  if (k === 'coverage' && layers.coverage && !covAsked) { covAsked = true; covData = await api('coverage'); }
   render();
 });
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; render(); } });
@@ -479,20 +493,7 @@ $('#btn-reset').onclick = () => act('reset', {});
 $('#e3mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('settings', {e3_mode: b.dataset.m}); });
 $('#engine').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('engine', {engine: b.dataset.e}); });
 
-// ---------- legend (bottom-left, collapsible) and the E3 info tip ----------
-const LEG_KEY = 'crash.legend';
-function paintLegend() {
-  const open = localStorage.getItem(LEG_KEY) !== 'closed';
-  const sym = (cls, g) => `<span class="lsym pin ${cls}"><i>${g}</i></span>`;
-  $('#legend').innerHTML = `<button class="lhead" aria-expanded="${open}">Legend <span>${open ? '▾' : '▸'}</span></button>` + (open ? `<div class="lbody">
-    <div>${sym('unit s-available', 'A')}Ambulance (NHAI)</div><div>${sym('unit s-available b108', '108')}108 ambulance</div>
-    <div>${sym('unit s-available', 'P')}Patrol</div><div>${sym('unit s-available', 'C')}Crane</div><div>${sym('unit s-available', 'F')}Fire tender</div>
-    <div>${sym('hosp', 'H')}Hospital</div><div>${sym('scene confirmed', '!')}Crash scene</div>
-    <div><span class="lline"><i style="background:rgba(120,180,255,.95)"></i><i style="background:rgba(255,170,110,.95)"></i></span>Corridor: Pune-bound / Mumbai-bound</div>
-    <div class="lnote">Unit colour = status: <b style="color:#5EE0A0">free</b> · <b style="color:#FFB340">en route</b> · <b style="color:#FF5C4D">on scene</b> · <b>to hospital</b></div></div>` : '');
-}
-$('#legend').addEventListener('click', (e) => { if (e.target.closest('.lhead')) { localStorage.setItem(LEG_KEY, localStorage.getItem(LEG_KEY) === 'closed' ? 'open' : 'closed'); paintLegend(); } });
-paintLegend();
+// ---------- E3 info tip ----------
 showTip($('.info'), '<b>E3 mode</b><br><span>Pending clinician review</span>');
 
 // ---------- demo mode (button or ?demo=1): deterministic, fixed pace ----------
@@ -509,7 +510,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function demoBanner(text) {
   let b = $('#demobar');
   if (!b) { b = document.createElement('div'); b.id = 'demobar'; document.body.appendChild(b); }
-  b.hidden = !text; b.innerHTML = text ? `<b>DEMO</b><span>${esc(text)}</span><em>SIMULATED INPUT</em>` : '';
+  b.hidden = !text; b.innerHTML = text ? `<b>Demo</b><span>${esc(text)}</span>` : '';
 }
 async function runDemo() {
   const me = ++demoRun;

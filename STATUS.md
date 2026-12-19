@@ -30,7 +30,7 @@ Branch `jeet/engine`, pushed to https://github.com/jeetops7/Road-Safety-Hackatho
 - **App:**
   - Globe UI with SIMULATED INPUT always visible.
   - Intake, case table, hospital board, report parser switch (Offline / Claude / Ollama; it never touches the engine; shown only with `?dev=1`, the demo default is Offline).
-  - UI polish for recording: one-row header (filter chips grouped, SIMULATED INPUT badge, page links), dock with simulation controls only, map legend, hover-only labels except units busy on a case, and an Agent tab with one plain-English line per decision (rule chip by family, sim clock, raw tool call under Details).
+  - UI for recording: slim header (clock, one "Simulated data" tag, page links), a left column with compact stats and a collapsible Layers card (per-symbol show/hide with counts, Open/Closed cases, coverage), the right panel and dock in reserved regions that cannot overlap, hover-only map labels except units busy on a case, and an Agent tab with one plain-English line per decision (rule chip by family, sim clock, raw tool call under Details).
   - **This pass:**
     - an E3 mode switch in the dock, live;
     - a **Results page** (`results.html`, `/api/results`) with every number next to its assumption;

@@ -1,0 +1,5 @@
+state_108_backup,walking_share_transport,on_scene_60,on_scene_90,on_scene_150,last_patient_leaves_min,ambulances_used,casualties,walking_wounded,activation_delay_min,walking_per_trip
+False,False,18,17,16,694,2,20,8,10.0,4
+False,True,18,17,16,483,2,20,8,10.0,4
+True,False,17,13,8,250,6,20,8,10.0,4
+True,True,17,13,8,178,6,20,8,10.0,4

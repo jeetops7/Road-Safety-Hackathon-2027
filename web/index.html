@@ -3,22 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sentinel</title>
+<title>Expressway crash response</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="crash.css?v=4">
+<link rel="stylesheet" href="polish.css?v=4">
 </head>
 <body>
 <div id="globe"></div>
 <div class="vignette"></div>
 
-<header class="top">
-  <div class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><b>Sentinel</b><span>by LogiFlow</span></div>
-  <div class="status"><i id="live"></i><span id="tick">Tick 0</span><em id="retrieval"></em></div>
+<header class="top hbar" id="hbar">
+  <div class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 20 10 4M20 20 14 4M12 6v3M12 12v3M12 18v2"/></svg><b>Expressway crash response</b></div>
+  <div class="hright">
+    <span id="tick" class="clock">19:30 IST</span>
+    <span class="simbadge" title="Alarms, unit positions and hospital capabilities are simulated or assumed">Simulated data</span>
+    <nav class="hlinks"><button class="hlink" id="btn-cases" type="button">Case table</button><a class="hlink" href="hospital.html" target="_blank">Hospital board</a><a class="hlink" href="results.html" target="_blank">Results</a></nav>
+  </div>
 </header>
 
-<nav class="layers" id="layers" aria-label="Route layers"></nav>
-
-<aside class="stats" id="stats"></aside>
+<div class="leftcol" id="leftcol">
+  <aside class="stats card" id="stats"></aside>
+  <aside class="layers card" id="layers"></aside>
+</div>
 
 <aside class="sheet" id="sheet">
   <nav class="seg" id="tabs">
@@ -29,39 +36,73 @@
   <section id="pane"></section>
 </aside>
 
-<footer class="dock" id="dock">
-  <button class="primary" id="btn-tick">Advance</button>
-  <button id="btn-auto">Auto</button>
-  <span class="sep"></span>
-  <div class="pick">
-    <button id="pick-btn" class="pickbtn" aria-haspopup="listbox"><span id="pick-label">Scenario</span><svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
-    <div class="menu" id="menu" hidden>
-      <div class="msearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="msearch" placeholder="Search scenarios…" autocomplete="off"></div>
-      <div class="mlist" id="mlist"></div>
+<footer class="dock dock2" id="dock">
+  <div class="drow">
+    <button class="primary" id="btn-tick">Advance 1 min</button>
+    <button id="btn-auto">Auto</button>
+    <button id="btn-demo" title="Reset, then play S1, S3 and S4 at a fixed pace (also ?demo=1)">▶ Demo</button>
+    <span class="sep"></span>
+    <div class="pick">
+      <button id="pick-btn" class="pickbtn" aria-haspopup="listbox"><span id="pick-label">Scenario</span><svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
+      <div class="menu" id="menu" hidden>
+        <div class="msearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="msearch" placeholder="Search scenarios…" autocomplete="off"></div>
+        <div class="mlist" id="mlist"></div>
+      </div>
     </div>
+    <button id="btn-inject">Inject</button>
+    <button id="btn-intake">Intake</button>
   </div>
-  <button id="btn-inject">Inject</button>
-  <span class="sep"></span>
-  <nav class="seg small" id="engine"></nav>
-  <span class="sep"></span>
-  <button id="btn-reset" class="ghost">Reset</button>
+  <div class="drow small">
+    <span class="plabel">E3 mode</span>
+    <nav class="seg small" id="e3mode"></nav>
+    <span class="info" tabindex="0" aria-label="Pending clinician review" data-tip="Pending clinician review"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span>
+    <span class="devonly sep"></span>
+    <span class="devonly plabel">Report parser</span>
+    <nav class="devonly seg small" id="engine"></nav>
+    <span class="sep"></span>
+    <button id="btn-reset" class="ghost">Reset</button>
+  </div>
 </footer>
 
-<div class="attr">Imagery © Esri, Maxar, Earthstar Geographics · day/night in real time · hover a hub to trace its shipments</div>
+<div class="attr">Imagery © Esri, Maxar, Earthstar Geographics · corridor © OpenStreetMap contributors · <b>SIMULATED INPUT</b>: alarms, unit positions and hospital capabilities are simulated or assumed</div>
+
 <section class="dash" id="dash" hidden>
   <div class="scrim" id="scrim"></div>
-  <div class="dcard" role="dialog" aria-modal="true" aria-label="Location dashboard">
+  <div class="dcard" role="dialog" aria-modal="true" aria-label="Case table">
     <header class="dhead" id="dhead"></header>
     <div class="dkpis" id="dkpis"></div>
     <div class="dscroll">
-      <div id="dinc"></div>
       <div class="dtools" id="dtools"></div>
       <div class="dtable" id="dtable"></div>
     </div>
   </div>
 </section>
+
+<section class="dash" id="intake" hidden>
+  <div class="scrim" id="iscrim"></div>
+  <div class="dcard icard" role="dialog" aria-modal="true" aria-label="Operator intake">
+    <header class="dhead"><div class="t"><div class="kind">Operator intake · posts a call_ticket event to /api/events</div><h2>New call</h2>
+      <div class="sub">Typed by an operator (or the demo user). Parsed fields are shown here and nothing is dispatched until you press Post.</div></div>
+      <button class="xbtn" id="intake-x" aria-label="Close">×</button></header>
+    <form id="iform" class="iform" autocomplete="off">
+      <label class="wide">Free text (optional)<textarea id="f-text" rows="2" placeholder="e.g. Do gaadi samne se takrayi, ek driver phasa hai, km 52 ke paas"></textarea></label>
+      <div class="wide prow"><button type="button" id="f-parse">Parse free text</button><span id="f-parse-note" class="pnote"></span></div>
+      <label>Km marker<input id="f-km" type="number" step="0.1" min="0" max="85" value="40"></label>
+      <label>Carriageway<select id="f-cw"><option value="pune_bound">Pune-bound</option><option value="mumbai_bound">Mumbai-bound</option><option value="">Not stated (engine plans on the worse side)</option></select></label>
+      <label>Crash type<select id="f-type"></select></label>
+      <label>Casualties<input id="f-cas" type="number" min="0" value="1"></label>
+      <label>Vehicles (comma separated)<input id="f-veh" value="car"></label>
+      <label>Trapped<select id="f-trapped"></select></label>
+      <label>Fire<select id="f-fire"></select></label>
+      <label>Unresponsive<select id="f-unresp"></select></label>
+      <label>Everyone walking<select id="f-walk"></select></label>
+      <div class="wide prow"><button type="submit" class="primary">Post call_ticket</button><span id="f-result" class="pnote"></span></div>
+    </form>
+  </div>
+</section>
+
 <div class="tip" id="tip"></div>
 <script src="vendor/globe.gl.min.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

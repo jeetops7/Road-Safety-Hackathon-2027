@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Results · Expressway crash response</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#04060A;--fg:rgba(255,255,255,.94);--fg2:rgba(235,240,255,.64);--fg3:rgba(235,240,255,.4);--line:rgba(255,255,255,.1);--red:#FF5C4D;--amber:#FFB340;--mint:#5EE0A0;--ice:#9CC4FF}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(120% 90% at 40% 0,#0B1220,#04060A 60%);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;min-height:100vh;padding:28px 36px 60px;max-width:1480px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 4px;font-weight:600}
+h2{font-size:1.02rem;margin:34px 0 6px;font-weight:600}
+h2 .k{color:var(--fg3);font-weight:500;margin-right:8px}
+.sub{color:var(--fg2);font-size:.86rem;line-height:1.45;max-width:880px}
+.sim{display:inline-block;color:var(--amber);font-weight:700;letter-spacing:.06em;font-size:.72rem;border:1px solid var(--amber);border-radius:99px;padding:3px 10px;margin-left:10px;vertical-align:middle}
+.lead{font-size:1.06rem;line-height:1.5;margin:18px 0 6px;padding:14px 18px;border-left:3px solid var(--mint);background:rgba(94,224,160,.06);border-radius:0 12px 12px 0;max-width:900px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;align-items:start}
+.grid>table{min-width:0}
+.tw{overflow-x:auto}
+@media (max-width:1320px){.grid{grid-template-columns:1fr}}
+.assume{font-size:.76rem;color:var(--fg2);line-height:1.5;border:1px dashed rgba(255,179,64,.4);border-radius:12px;padding:10px 12px;background:rgba(255,179,64,.04)}
+.assume b{color:var(--amber);font-size:.66rem;letter-spacing:.1em;display:block;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
+tr.def td{background:rgba(94,224,160,.05)}
+.big{font-size:1.15rem;font-weight:600}
+.pos{color:var(--mint)}.neg{color:var(--red)}.mid{color:var(--fg2)}
+.pill{font-size:.64rem;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,179,64,.14);color:var(--amber);margin-left:6px;white-space:nowrap}
+.fes{display:flex;height:10px;border-radius:5px;overflow:hidden;min-width:120px;margin-top:4px;gap:2px}
+.fes i{display:block;height:100%}
+.sec{font-size:.74rem;color:var(--fg3);margin-top:6px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.charts img{width:100%;border-radius:12px;background:#fff}
+.charts figcaption{font-size:.74rem;color:var(--fg3);margin-top:4px}
+a{color:var(--ice)}
+.err{color:var(--red)}
+.cmp{display:flex;gap:16px;flex-wrap:wrap}
+.cmp .box{flex:1 1 220px;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.cmp .box .l{font-size:.7rem;color:var(--fg3);letter-spacing:.08em;text-transform:uppercase}
+.cmp .box .v{font-size:1.7rem;font-weight:600;margin-top:4px}
+.cmp .box .s{font-size:.78rem;color:var(--fg2)}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint)}
+</style>
+</head>
+<body>
+<div><a href="/">← Back to the map</a></div>
+<h1 style="margin-top:14px">Results <span class="sim">SIMULATED</span></h1>
+<div class="sub" id="label">Loading <code>/api/results</code>…</div>
+<div id="out"></div>
+
+<script>
+(() => {
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct = (x) => x == null ? '–' : Math.round(x * 100) + '%';
+const sgn = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(Math.round(x));
+const cls = (x) => x > 0.5 ? 'pos' : x < -0.5 ? 'neg' : 'mid';
+const MODE = {drafted: 'drafted', unstable_only: 'unstable only', off: 'off'};
+const fes = (r) => `<div class="fes" title="faster ${pct(r.share_faster)} / equal ${pct(r.share_equal)} / slower ${pct(r.share_slower)}"><i style="width:${r.share_faster * 100}%;background:var(--mint)"></i><i style="width:${r.share_equal * 100}%;background:rgba(255,255,255,.25)"></i><i style="width:${r.share_slower * 100}%;background:var(--red)"></i></div>`;
+const assume = (html) => `<aside class="assume"><b>ASSUMPTIONS</b>${html}</aside>`;
+
+fetch('/api/results').then((r) => r.json()).then((R) => {
+  $('#label').textContent = R.label + '. Re-run the scripts in results/ to refresh; this page only reads their output.';
+  const A = R.assumptions, C = R.compare;
+  const pick = (m, s, d, g) => C.find((r) => r.e3_mode === m && Math.abs(r.nearest_lacks_target - s) < 1e-6 && r.handling_delay_min === d && r.group === g);
+  const modes = ['drafted', 'unstable_only', 'off'];
+  let h = '';
+  if (!C.length) { $('#out').innerHTML = '<p class="err">results/compare_policies.csv not found: run <code>python -m scripts.compare_policies</code>.</p>'; return; }
+
+  // lead
+  const extra = [20, 40, 60].map((d) => pick('off', 0.5, d, 'lacks').paired_median_diff - d);
+  const avgExtra = Math.round(extra.reduce((a, b) => a + b, 0) / extra.length);
+  const lo = Math.round(pick('off', 0.5, 20, 'lacks').paired_median_diff), hi = Math.round(pick('off', 0.5, 60, 'lacks').paired_median_diff);
+  h += `<div class="lead">Each avoided transfer saves the first hospital's handling time plus about <b>${avgExtra} minutes</b> of driving: <b>${lo}–${hi} min</b> at 20–60 min handling. <span class="pill">SIMULATED · ASSUMED inputs</span></div>`;
+
+  // (a) E3 table
+  h += `<h2><span class="k">a</span>Where the nearest hospital cannot treat the injury: paired per-crash saving by E3 mode</h2>
+  <div class="sub">Same ${A.n_crashes} crashes under both policies. Saving = baseline (nearest hospital) minus ours (nearest capable hospital), per crash. Nearest-lacks share 0.5, handling delay 40 min.</div>
+  <div class="grid"><table><thead><tr><th>E3 mode</th><th class="n">crashes</th><th class="n">median saving</th><th class="n">p90 saving</th><th>faster / equal / slower</th><th class="n">2nd transfer</th></tr></thead><tbody>` +
+    modes.map((m) => { const r = pick(m, 0.5, 40, 'lacks'); return `<tr class="${m === 'unstable_only' ? 'def' : ''}"><td>${MODE[m]}${m === 'unstable_only' ? '<span class="pill">default · pending clinician review</span>' : ''}</td><td class="n">${r.n}</td><td class="n big ${cls(r.paired_median_diff)}">${sgn(r.paired_median_diff)} min</td><td class="n">${sgn(r.paired_p90_diff)} min</td><td>${pct(r.share_faster)} / ${pct(r.share_equal)} / ${pct(r.share_slower)}${fes(r)}</td><td class="n">${pct(r.ours_second_transfer)}</td></tr>`; }).join('') +
+    `</tbody></table>${assume(`${A.n_crashes} crashes over ${A.days} days, ${A.ambulances} ambulances, ${esc(A.placement)}.<br>${esc(A.speeds)}.<br>Hospital capabilities ${esc(A.hospital_capabilities)}.<br>E3 limit ${A.e3_limit_min} min; air ambulance: ${A.air_ambulance ? 'yes' : 'none'}.<br>Unstable share per injury: ${esc(A.unstable_share)}.<br>Equal = within 0.5 min.`)}</div>
+  <div class="sec">Secondary (difference of medians, not a per-crash saving): ${modes.map((m) => `${MODE[m]} ${sgn(pick(m, 0.5, 40, 'lacks').diff_of_medians_secondary)} min`).join(' · ')}. The model counts minutes only; it gives no value to stabilising first, which is the clinical reason for E3.</div>`;
+
+  // (b) sweep
+  h += `<h2><span class="k">b</span>Saving ≈ handling delay + ~${avgExtra} min</h2>
+  <div class="sub">Median per-crash saving where the nearest hospital cannot treat, at each assumed handling delay at the first hospital (nearest-lacks share 0.5).</div>
+  <div class="grid"><table><thead><tr><th>handling delay</th>${modes.map((m) => `<th class="n">${MODE[m]}</th>`).join('')}<th class="n">saving − delay (off)</th></tr></thead><tbody>` +
+    [20, 40, 60].map((d) => `<tr><td>${d} min</td>${modes.map((m) => { const r = pick(m, 0.5, d, 'lacks'); return `<td class="n ${cls(r.paired_median_diff)}">${sgn(r.paired_median_diff)} min</td>`; }).join('')}<td class="n mid">+${Math.round(pick('off', 0.5, d, 'lacks').paired_median_diff - d)} min</td></tr>`).join('') +
+    `</tbody></table>${assume(`Handling delay = time at the first hospital before a transfer leaves (20 / 40 / 60 min is a sensitivity range, not data).<br>The ~${avgExtra} min is the extra drive of going to a non-capable hospital first and on to a capable one.<br>${esc(A.nearest_lacks)}.`)}</div>`;
+
+  // (c) cost
+  const cost = modes.map((m) => ({m, r: pick(m, 0.5, 40, 'meets'), a: pick(m, 0.5, 40, 'all')}));
+  h += `<h2><span class="k">c</span>The cost: crashes whose nearest hospital <i>can</i> treat</h2>
+  <div class="sub">Both policies send these crashes to the same hospital. Going direct elsewhere keeps the ${A.ambulances} ambulances busy longer, so some of these crashes wait for an ambulance.</div>
+  <div class="grid"><table><thead><tr><th>E3 mode</th><th class="n">crashes</th><th class="n">p10 (worst 10%)</th><th class="n">median</th><th>faster / equal / slower</th><th class="n">waited for ambulance, baseline / ours</th></tr></thead><tbody>` +
+    cost.map(({m, r}) => `<tr class="${m === 'unstable_only' ? 'def' : ''}"><td>${MODE[m]}</td><td class="n">${r.n}</td><td class="n big ${cls(r.paired_p10_diff)}">${sgn(r.paired_p10_diff)} min</td><td class="n">${sgn(r.paired_median_diff)} min</td><td>${pct(r.share_faster)} / ${pct(r.share_equal)} / ${pct(r.share_slower)}${fes(r)}</td><td class="n">${pct(r.waited_baseline)} / ${pct(r.waited_ours)}</td></tr>`).join('') +
+    `</tbody></table>${assume(`Only ${A.ambulances} ambulances (about the NHAI norm of 1 per 50 km), sites ASSUMED.<br>An ambulance is busy for scene + ${A.load_min} min load + transport + ${A.handover_min} min handover + return.<br>No 108 back-up in this comparison.`)}</div>
+  <div class="sec">All crashes, median per-crash difference: ${cost.map(({m, a}) => `${MODE[m]} ${sgn(a.paired_median_diff)} min (faster ${pct(a.share_faster)}, slower ${pct(a.share_slower)})`).join(' · ')}.</div>`;
+
+  // (d) coverage
+  const cv = R.coverage;
+  if (cv) h += `<h2><span class="k">d</span>Coverage: 2 ambulances vs one more at the best site</h2>
+  <div class="grid"><div class="cmp">
+    <div class="box"><div class="l">Corridor within 10 min of an ambulance</div><div class="v">${pct(cv.baseline.within_10)} → <span class="pos">${pct(cv.plus1.within_10)}</span></div><div class="s">+1 ambulance at ${esc(cv.plus1.site.name)}, km ${cv.plus1.site.chainage_km} ${esc(cv.plus1.carriageway.replace('_', '-'))}</div><div class="bar"><i style="width:${cv.plus1.within_10 * 100}%"></i></div></div>
+    <div class="box"><div class="l">Capable hospital within 60 min of the crash</div><div class="v">${pct(cv.baseline.within_60)} → ${pct(cv.plus1.within_60)}</div><div class="s">unchanged: hospitals, not ambulances, limit this</div><div class="bar"><i style="width:${cv.plus1.within_60 * 100}%"></i></div></div>
+  </div>${assume(`${esc(A.coverage)}.<br>${cv.night ? 'Night' : 'Day'} speeds; weighting: ${esc(cv.weighting)}.<br>The "+1" site is chosen greedily from OSM toll/service sites.`)}</div>
+  <div class="sec">Shown on the map with the Coverage filter (green ≤ 10 min, amber 10–20, red &gt; 20) and the best-next-unit marker.</div>`;
+
+  // (e) mci
+  const M = R.mci;
+  if (M.length) {
+    const yn = (b) => b ? 'yes' : 'no';
+    h += `<h2><span class="k">e</span>Mass casualty (S2 bus rollover): patients still on scene</h2>
+    <div class="sub">${M[0].casualties} casualties, ${M[0].walking_wounded} of them walking wounded. NHAI fleet: 2 ambulances.</div>
+    <div class="grid"><table><thead><tr><th>state 108 back-up</th><th>walking wounded share</th><th class="n">at 60 min</th><th class="n">at 90 min</th><th class="n">at 150 min</th><th class="n">last patient leaves</th><th class="n">ambulances</th></tr></thead><tbody>` +
+      M.map((r) => `<tr class="${r.state_108_backup && r.walking_share_transport ? 'def' : ''}"><td>${yn(r.state_108_backup)}</td><td>${yn(r.walking_share_transport)}</td><td class="n big">${r.on_scene_60}</td><td class="n big">${r.on_scene_90}</td><td class="n big ${r.on_scene_150 > 10 ? 'neg' : ''}">${r.on_scene_150}</td><td class="n">+${r.last_patient_leaves_min} min</td><td class="n">${r.ambulances_used}</td></tr>`).join('') +
+      `</tbody></table>${assume(`${esc(A.mci)}.<br>108 units callable only by a T3 mass casualty.<br>One stretcher patient per trip; the T3 hospital is about 26 min away, return about 38 min.<br>108 availability on the night is not known.`)}</div>
+    <div class="sec">Even with 6 ambulances, ${M.find((r) => r.state_108_backup && r.walking_share_transport).on_scene_150} people are still on scene at 150 min.</div>`;
+  }
+
+  h += `<h2>Charts</h2><div class="charts">${R.charts.map((c) => `<figure style="margin:0"><img src="/${c}" alt="${esc(c)}"><figcaption>${esc(c)} · SIMULATED</figcaption></figure>`).join('')}</div>`;
+  $('#out').innerHTML = h;
+}).catch((e) => { $('#out').innerHTML = `<p class="err">Could not load /api/results: ${esc(e)}</p>`; });
+})();
+</script>
+</body>
+</html>

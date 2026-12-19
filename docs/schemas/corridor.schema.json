@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "corridor.json",
+  "type": "object",
+  "required": [
+    "name",
+    "source",
+    "length_km",
+    "step_m",
+    "carriageways",
+    "interchanges",
+    "sites"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "osm_overpass",
+        "osrm_full"
+      ]
+    },
+    "interchange_source": {
+      "type": "string"
+    },
+    "length_km": {
+      "type": "number"
+    },
+    "step_m": {
+      "type": "number"
+    },
+    "carriageway_gap_m": {
+      "type": "object"
+    },
+    "origin": {
+      "type": "object"
+    },
+    "destination": {
+      "type": "object"
+    },
+    "carriageways": {
+      "type": "object",
+      "required": [
+        "pune_bound",
+        "mumbai_bound"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "points"
+        ],
+        "properties": {
+          "direction": {
+            "type": "string"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "description": "[lat, lon] every step_m, chainage = index*step_m/1000"
+          }
+        }
+      }
+    },
+    "interchanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "chainage_km",
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "chainage_km": {
+            "type": "number"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "assumed": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "sites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "chainage_km",
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "chainage_km": {
+            "type": "number"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "osm_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}

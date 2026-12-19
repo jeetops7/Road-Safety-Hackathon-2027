@@ -1,0 +1,344 @@
+{
+ "contentType": "application/vnd.gorules.decision",
+ "nodes": [
+  {
+   "id": "in",
+   "type": "inputNode",
+   "name": "Request",
+   "position": {
+    "x": 0,
+    "y": 100
+   }
+  },
+  {
+   "id": "t",
+   "type": "decisionTableNode",
+   "name": "Hospital needs",
+   "description": "Hit policy collect: the needs of every matching row are combined (OR).",
+   "position": {
+    "x": 260,
+    "y": 100
+   },
+   "content": {
+    "hitPolicy": "collect",
+    "inputs": [
+     {
+      "id": "i0",
+      "name": "severity",
+      "field": "severity"
+     },
+     {
+      "id": "i1",
+      "name": "unresponsive",
+      "field": "unresponsive"
+     },
+     {
+      "id": "i2",
+      "name": "vulnerable",
+      "field": "vulnerable"
+     },
+     {
+      "id": "i3",
+      "name": "trapped",
+      "field": "trapped"
+     },
+     {
+      "id": "i4",
+      "name": "major_bleeding",
+      "field": "major_bleeding"
+     },
+     {
+      "id": "i5",
+      "name": "several_injuries",
+      "field": "several_injuries"
+     },
+     {
+      "id": "i6",
+      "name": "burns",
+      "field": "burns"
+     },
+     {
+      "id": "i7",
+      "name": "fracture_suspected",
+      "field": "fracture_suspected"
+     },
+     {
+      "id": "i8",
+      "name": "critical_unconfirmed",
+      "field": "critical_unconfirmed"
+     }
+    ],
+    "outputs": [
+     {
+      "id": "o0",
+      "name": "rule_id",
+      "field": "rule_id"
+     },
+     {
+      "id": "o1",
+      "name": "ct_24x7",
+      "field": "ct_24x7"
+     },
+     {
+      "id": "o2",
+      "name": "neurosurgery_on_call",
+      "field": "neurosurgery_on_call"
+     },
+     {
+      "id": "o3",
+      "name": "trauma_bay",
+      "field": "trauma_bay"
+     },
+     {
+      "id": "o4",
+      "name": "blood_bank",
+      "field": "blood_bank"
+     },
+     {
+      "id": "o5",
+      "name": "general_surgery",
+      "field": "general_surgery"
+     },
+     {
+      "id": "o6",
+      "name": "burns_unit",
+      "field": "burns_unit"
+     },
+     {
+      "id": "o7",
+      "name": "orthopaedics",
+      "field": "orthopaedics"
+     },
+     {
+      "id": "o8",
+      "name": "casualty",
+      "field": "casualty"
+     }
+    ],
+    "rules": [
+     {
+      "_id": "h1-0",
+      "_description": "H1: suspected head injury (unresponsive) -> CT 24x7 and neurosurgery on call. Source: CDC Field Triage Guidelines 2021; team assumption, pending clinician review",
+      "i0": "",
+      "i1": "\"yes\"",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "o0": "\"H1\"",
+      "o1": "true",
+      "o2": "true",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "h1-1",
+      "_description": "H1: suspected head injury (pedestrian / two-wheeler) -> CT 24x7 and neurosurgery on call. Source: CDC Field Triage Guidelines 2021; team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "true",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "o0": "\"H1\"",
+      "o1": "true",
+      "o2": "true",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "h2-2",
+      "_description": "H2: trapped -> trauma bay, blood bank, surgery. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "\"yes\"",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "o0": "\"H2\"",
+      "o1": "",
+      "o2": "",
+      "o3": "true",
+      "o4": "true",
+      "o5": "true",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "h2-3",
+      "_description": "H2: major bleeding -> trauma bay, blood bank, surgery. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "\"yes\"",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "o0": "\"H2\"",
+      "o1": "",
+      "o2": "",
+      "o3": "true",
+      "o4": "true",
+      "o5": "true",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "h2-4",
+      "_description": "H2: several injuries -> trauma bay, blood bank, surgery. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "true",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "o0": "\"H2\"",
+      "o1": "",
+      "o2": "",
+      "o3": "true",
+      "o4": "true",
+      "o5": "true",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "h2-5",
+      "_description": "H2: Critical until confirmed (T0): the safe default is a trauma-capable hospital. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "true",
+      "o0": "\"H2\"",
+      "o1": "",
+      "o2": "",
+      "o3": "true",
+      "o4": "true",
+      "o5": "true",
+      "o6": "",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "h3-6",
+      "_description": "H3: burns -> burns unit. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "\"yes\"",
+      "i7": "",
+      "i8": "",
+      "o0": "\"H3\"",
+      "o1": "",
+      "o2": "",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "true",
+      "o7": "",
+      "o8": ""
+     },
+     {
+      "_id": "h4-7",
+      "_description": "H4: suspected stable fractures -> orthopaedics. Source: team assumption, pending clinician review",
+      "i0": "",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "\"yes\"",
+      "i8": "",
+      "o0": "\"H4\"",
+      "o1": "",
+      "o2": "",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "true",
+      "o8": ""
+     },
+     {
+      "_id": "h5-8",
+      "_description": "H5: minor -> any casualty department. Source: team assumption, pending clinician review",
+      "i0": "\"Minor\"",
+      "i1": "",
+      "i2": "",
+      "i3": "",
+      "i4": "",
+      "i5": "",
+      "i6": "",
+      "i7": "",
+      "i8": "",
+      "o0": "\"H5\"",
+      "o1": "",
+      "o2": "",
+      "o3": "",
+      "o4": "",
+      "o5": "",
+      "o6": "",
+      "o7": "",
+      "o8": "true"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out",
+   "type": "outputNode",
+   "name": "Response",
+   "position": {
+    "x": 520,
+    "y": 100
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "sourceId": "in",
+   "targetId": "t",
+   "type": "edge"
+  },
+  {
+   "id": "e2",
+   "sourceId": "t",
+   "targetId": "out",
+   "type": "edge"
+  }
+ ]
+}

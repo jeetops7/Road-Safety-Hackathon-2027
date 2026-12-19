@@ -1,0 +1,343 @@
+{
+ "_note": "30 hand-written messy crash reports (English, Hinglish, Marathi in Latin letters). SIMULATED text, written by the team; expected fields list only what the text states, everything else must come back unknown / [] / 0 (no guessing).",
+ "cases": [
+  {
+   "id": "R01",
+   "text": "Head-on collision between a car and a truck near km 52, driver is trapped inside the car, two people injured",
+   "expected": {
+    "crash_type": "head_on",
+    "vehicles": [
+     "car",
+     "truck"
+    ],
+    "casualties_reported": 2,
+    "trapped": "yes"
+   }
+  },
+  {
+   "id": "R02",
+   "text": "Two vehicles hit each other from behind, everyone is walking around, nobody is stuck",
+   "expected": {
+    "crash_type": "rear_end",
+    "all_walking": "yes",
+    "trapped": "no"
+   }
+  },
+  {
+   "id": "R03",
+   "text": "Bus has overturned, around 15 passengers hurt, some are screaming",
+   "expected": {
+    "crash_type": "rollover",
+    "vehicles": [
+     "bus"
+    ],
+    "casualties_reported": 15
+   }
+  },
+  {
+   "id": "R04",
+   "text": "Car on fire after hitting the divider, one person inside not responding",
+   "expected": {
+    "fire": "yes",
+    "vehicles": [
+     "car"
+    ],
+    "casualties_reported": 1,
+    "unresponsive": "yes"
+   }
+  },
+  {
+   "id": "R05",
+   "text": "Bike rider hit by a tempo, he is lying on the road and not moving",
+   "expected": {
+    "crash_type": "unknown",
+    "vehicles": [
+     "two_wheeler",
+     "tempo"
+    ],
+    "casualties_reported": 1,
+    "unresponsive": "yes"
+   }
+  },
+  {
+   "id": "R06",
+   "text": "Pedestrian crossing the expressway was hit by a car, badly bleeding",
+   "expected": {
+    "crash_type": "pedestrian",
+    "vehicles": [
+     "car",
+     "pedestrian"
+    ],
+    "casualties_reported": 1,
+    "major_bleeding": "yes"
+   }
+  },
+  {
+   "id": "R07",
+   "text": "Truck rear-ended a tanker, no fire, no one hurt",
+   "expected": {
+    "crash_type": "rear_end",
+    "vehicles": [
+     "truck",
+     "tanker"
+    ],
+    "fire": "no",
+    "casualties_reported": 0
+   }
+  },
+  {
+   "id": "R08",
+   "text": "Car went off the road into the ditch, driver conscious and talking, leg looks broken",
+   "expected": {
+    "crash_type": "run_off",
+    "vehicles": [
+     "car"
+    ],
+    "casualties_reported": 1,
+    "conscious": "yes",
+    "fracture_suspected": "yes"
+   }
+  },
+  {
+   "id": "R09",
+   "text": "Tanker overturned and burning, driver has burns",
+   "expected": {
+    "crash_type": "rollover",
+    "vehicles": [
+     "tanker"
+    ],
+    "fire": "yes",
+    "burns": "yes",
+    "casualties_reported": 1
+   }
+  },
+  {
+   "id": "R10",
+   "text": "Accident hua hai, do gaadi samne se takrayi, ek aadmi gaadi mein phasa hai",
+   "expected": {
+    "crash_type": "head_on",
+    "trapped": "yes",
+    "casualties_reported": 1
+   }
+  },
+  {
+   "id": "R11",
+   "text": "Bus palti ho gayi, bahut log zakhmi hain, 12 log lag rahe hain",
+   "expected": {
+    "crash_type": "rollover",
+    "vehicles": [
+     "bus"
+    ],
+    "casualties_reported": 12
+   }
+  },
+  {
+   "id": "R12",
+   "text": "Car mein aag lag gayi hai, andar koi hosh mein nahi hai",
+   "expected": {
+    "fire": "yes",
+    "vehicles": [
+     "car"
+    ],
+    "unresponsive": "yes"
+   }
+  },
+  {
+   "id": "R13",
+   "text": "Peeche se truck ne car ko thok diya, sab log bahar nikal ke chal rahe hain",
+   "expected": {
+    "crash_type": "rear_end",
+    "vehicles": [
+     "truck",
+     "car"
+    ],
+    "all_walking": "yes"
+   }
+  },
+  {
+   "id": "R14",
+   "text": "Bike wala gir gaya, sar se khoon beh raha hai, bolta nahi",
+   "expected": {
+    "vehicles": [
+     "two_wheeler"
+    ],
+    "casualties_reported": 1,
+    "major_bleeding": "yes",
+    "unresponsive": "yes"
+   }
+  },
+  {
+   "id": "R15",
+   "text": "Auto aur car ki takkar, teen log ghayal, koi phasa nahi hai",
+   "expected": {
+    "vehicles": [
+     "auto",
+     "car"
+    ],
+    "casualties_reported": 3,
+    "trapped": "no"
+   }
+  },
+  {
+   "id": "R16",
+   "text": "Gaadi road se utar kar khai mein gir gayi, driver hosh mein hai",
+   "expected": {
+    "crash_type": "run_off",
+    "vehicles": [
+     "car"
+    ],
+    "conscious": "yes",
+    "casualties_reported": 1
+   }
+  },
+  {
+   "id": "R17",
+   "text": "Dono gaadiyan jal rahi hain, ek aadmi jal gaya hai",
+   "expected": {
+    "fire": "yes",
+    "burns": "yes",
+    "casualties_reported": 1
+   }
+  },
+  {
+   "id": "R18",
+   "text": "Gadi la dhakka basla, don truck, ek mansa adakla aahe",
+   "expected": {
+    "vehicles": [
+     "truck"
+    ],
+    "trapped": "yes",
+    "casualties_reported": 1
+   }
+  },
+  {
+   "id": "R19",
+   "text": "Bus ulatli aahe, khup lok jakhmi zale aahet, 20 jan",
+   "expected": {
+    "crash_type": "rollover",
+    "vehicles": [
+     "bus"
+    ],
+    "casualties_reported": 20
+   }
+  },
+  {
+   "id": "R20",
+   "text": "Car la aag lagli aahe, aat konihi uttar det nahi",
+   "expected": {
+    "fire": "yes",
+    "vehicles": [
+     "car"
+    ],
+    "unresponsive": "yes"
+   }
+  },
+  {
+   "id": "R21",
+   "text": "Mage tun truck ne car la thokle, sagle bahaer aahet ani chalat aahet",
+   "expected": {
+    "crash_type": "rear_end",
+    "vehicles": [
+     "truck",
+     "car"
+    ],
+    "all_walking": "yes"
+   }
+  },
+  {
+   "id": "R22",
+   "text": "Dusakhi swar padla, rakta yet aahe, to hosh madhe nahi",
+   "expected": {
+    "vehicles": [
+     "two_wheeler"
+    ],
+    "casualties_reported": 1,
+    "major_bleeding": "yes",
+    "unresponsive": "yes"
+   }
+  },
+  {
+   "id": "R23",
+   "text": "Pay modla aahe asa vatatay, to bolat aahe, gadi ruleavar uttarli",
+   "expected": {
+    "crash_type": "run_off",
+    "conscious": "yes",
+    "fracture_suspected": "yes",
+    "casualties_reported": 1
+   }
+  },
+  {
+   "id": "R24",
+   "text": "accident near toll plaza please send help",
+   "expected": {}
+  },
+  {
+   "id": "R25",
+   "text": "Something happened on the highway, a lot of smoke, I cannot see more",
+   "expected": {}
+  },
+  {
+   "id": "R26",
+   "text": "Car hit the barrier, 4 injured, none trapped, all conscious",
+   "expected": {
+    "vehicles": [
+     "car"
+    ],
+    "casualties_reported": 4,
+    "trapped": "no",
+    "conscious": "yes"
+   }
+  },
+  {
+   "id": "R27",
+   "text": "Two trucks head on, fire, driver trapped, 2 hurt",
+   "expected": {
+    "crash_type": "head_on",
+    "vehicles": [
+     "truck"
+    ],
+    "fire": "yes",
+    "trapped": "yes",
+    "casualties_reported": 2
+   }
+  },
+  {
+   "id": "R28",
+   "text": "Bike skidded, rider walking and fine, only scratches",
+   "expected": {
+    "vehicles": [
+     "two_wheeler"
+    ],
+    "all_walking": "yes",
+    "casualties_reported": 1
+   }
+  },
+  {
+   "id": "R29",
+   "text": "Bus and car collision, 6 hurt, one woman unconscious and bleeding heavily",
+   "expected": {
+    "vehicles": [
+     "bus",
+     "car"
+    ],
+    "casualties_reported": 6,
+    "unresponsive": "yes",
+    "major_bleeding": "yes"
+   }
+  },
+  {
+   "id": "R30",
+   "text": "Tempo hit a pedestrian near the exit, pedestrian is conscious, arm fracture suspected",
+   "expected": {
+    "crash_type": "pedestrian",
+    "vehicles": [
+     "tempo",
+     "pedestrian"
+    ],
+    "casualties_reported": 1,
+    "conscious": "yes",
+    "fracture_suspected": "yes"
+   }
+  }
+ ]
+}

@@ -1,60 +1,39 @@
-1. All premium shipments with SLA < 48 hours must be prioritized at warehouse checkpoints.
-2. If Denver Hub capacity exceeds 5000 units, inbound shipments from the West Coast must be rerouted to Salt Lake Depot.
-3. FastLine Express has a reliability score of 95%. Prefer them for critical SLA shipments.
-4. Severe Storm events require adding 24 hours to the SLA of all affected shipments and immediate customer notification.
-5. RouteMasters carrier is restricted from handling hazardous materials or fragile goods.
-6. Chicago Transit temperature-controlled storage is limited to 500 palettes; excess must be rerouted to Cleveland X-Dock.
-7. Shipments delayed at origin by more than 12 hours must be upgraded to expedited shipping at no cost to the customer.
-8. Port closures require immediate rerouting of maritime/international shipments to the nearest open port within 200 miles.
-9. A Critical severity IT failure at a checkpoint requires all inbound shipments to hold at origin or previous checkpoint.
-10. Global Logistics offers 10% discount on volume but has higher incidence of vehicle breakdowns (factor in risk assessment).
-11. Customs Holds typically take 48-72 hours to resolve unless expedited paperwork is provided by the shipper.
-12. If a carrier strike occurs, reassign all their pending shipments to alternative carriers within 4 hours maximum.
-13. Atlanta Sort requires 2 hours minimum processing time for all LTL (Less Than Truckload) shipments.
-14. Medical and emergency supplies cannot be held for consolidation and must ship out immediately.
-15. High value shipments (>$50,000) must require signature at every checkpoint and final delivery.
-16. If an SLA is breached by more than 24 hours, an automated apology and 20% refund is initiated automatically.
-17. Speedy Haul drivers are not allowed to operate during Severe Storm warnings in mountainous regions (e.g., Rockies, Cascades).
-18. Warehouse congestion delays greater than 8 hours require activating temporary overflow facilities or bypass routing.
-19. Cross-docking facilities must prioritize perishable goods over durable goods in all queuing logic.
-20. Air freight should be utilized as a last resort if standard ground shipping cannot meet a 48-hour SLA for premium tiers.
-21. Any event labeled 'CRITICAL' severity must trigger an immediate alert to the Regional Operations Manager.
-22. Typhoon, hurricane and cyclone warnings require suspending port operations within 300 miles; affected shipments must be rerouted to the nearest unaffected port hub and customers notified.
-23. Suez Canal blockages require rerouting container vessels around the Cape of Good Hope or via alternative hubs, adding 10-14 days to the SLA of affected shipments.
-24. Panama Canal transit restrictions require shifting non-urgent cargo to alternative port hubs with rail landbridge connections.
-25. Port congestion with berth waiting above 72 hours requires diverting vessels to the nearest alternative port within 300 miles.
-26. Dock and port strikes require immediate diversion of inbound vessels to an alternative port hub and holding unloaded containers in bonded storage.
-27. Rail strikes require shifting affected freight to road or to an alternative rail operator within 24 hours.
-28. Airspace closures require rerouting air freight to the nearest open air hub; pharmaceutical air freight gets the first available flight.
-29. Volcanic ash clouds ground air cargo; time-critical shipments must be moved to alternative hubs with sea or rail connections and expedited customs.
-30. Flooding and earthquake events require immediate inspection of hub integrity; cargo must be redirected to unaffected hubs in the same region.
-31. Cold-chain failure: pharmaceutical, vaccine and perishable cargo must be prioritized at P1 and a human operator notified immediately; cargo above 8C for more than 2 hours is quarantined.
-32. Cyber attacks on terminal operating systems require holding inbound shipments, switching to manual processing and escalating to the security operations center.
-33. Sanctions or trade-compliance holds must never be bypassed automatically; escalate to the compliance officer.
-34. Customs holds on temperature-sensitive or medical cargo must be escalated within 1 hour with expedited paperwork.
-35. Piracy risk advisories require rerouting vessels away from the affected waters and notifying insurers.
-36. Driver shortages require reassigning affected road loads to carriers with confirmed capacity within 6 hours.
-37. Fuel shortages require prioritizing rail and sea modes; road loads over 500 miles must be reassigned to carriers with secured fuel.
-38. Wildfire and smoke closures require rerouting freight around closed corridors and checking driver hours-of-service limits.
-39. Carrier insolvency requires immediate reassignment of all pending shipments to alternative carriers with the same transport mode.
-40. Sea freight may only be assigned to ocean carriers (TransOcean Freight, Pacific Bridge Lines, Global Logistics, SilkRoad Logistics); air freight only to AeroLink Cargo or FastLine Express.
-41. EuroRail Cargo is the preferred alternative for European continental freight when road capacity is constrained.
-42. Semiconductor and electronics shipments above $100,000 require tracked, tamper-evident handling and may not be consolidated during disruptions.
-43. Automotive just-in-time parts have only a 24-hour SLA buffer; delays require upgrade to P1 and expedited air or rail.
-44. Heavy snow and blizzards at Arctic or sub-Arctic hubs require deferring departures until runway clearance; priority cargo moves to the next hub.
-45. The Regional Operations Manager must be notified of any disruption affecting more than 10 shipments at once.
-46. Cyclone warnings on India's east or west coast require suspending port operations within 300 km; affected shipments must be rerouted to the nearest unaffected major port and customers notified.
-47. Monsoon flooding on Indian road corridors requires rerouting freight via alternate highways or rail; vehicles must not enter flooded stretches.
-48. Pharmaceutical consignments held at Indian customs must be escalated within 1 hour and moved to temperature-controlled storage at the port or airport.
-49. Dedicated Freight Corridor (DFC) disruptions require shifting containers to road or to the parallel rail route within 12 hours.
-50. Truckers' strikes in India require reassigning loads to carriers with confirmed driver availability, or to rail; perishable and medical loads go first.
-51. Dense fog closures at northern Indian airports require rerouting air freight to Mumbai, Ahmedabad or Nagpur; pharmaceutical cargo goes first.
-52. Heatwave power outages at ICDs and cold stores require moving temperature-sensitive cargo to backup cold storage and prioritizing it at P1.
-53. E-way bill and GST documentation errors must be escalated to the compliance desk; shipments may not move without a valid e-way bill.
-54. Festival-season peaks (Diwali, Eid) require overflow capacity at Pune, Delhi and Mumbai hubs and an SLA extension of 12 hours.
-55. Export shipments through Nhava Sheva and Mundra with a pending Let Export Order must be escalated to the customs broker.
-56. Monsoon-season (June to September) cargo through west-coast ports requires waterproof packaging and priority loading; delays over 24 hours trigger customer notification.
-57. For Delhi NCR to Mumbai consignments above 10 tonnes, prefer the Western DFC rail route over road when capacity is available.
-58. Port strikes at Indian major ports require diverting vessels to the nearest alternative major port within 500 km, for example Mumbai or Mundra, or Chennai, Kolkata or Visakhapatnam.
-59. Track blockages caused by landslides or flooding require rerouting rail freight to the nearest unaffected rail hub or transferring containers to road.
-60. Indian carriers (Bharat Freightways, IndiaLink Logistics, Coastal Lines India, SkyBridge Air Cargo) are the preferred alternatives for domestic freight within India.
+1. An ambulance crew must accept a dispatch within 1 minute; if no unit accepts, offer the next unit (rule E1). (source: NHAI incident management rules as summarised in the brief; team rule E1)
+2. An ambulance must be rolling within 2 minutes of acceptance. (source: NHAI incident management rules as summarised in the brief)
+3. The ambulance must reach the scene within 10 minutes when the scene is within 10 km. If the best ETA is above 10 minutes, alert volunteers ahead and send a second unit (rule E2). (source: NHAI incident management rules; team rule E2)
+4. The injured should reach the nearest suitable hospital within 1 hour of the crash. If the projected time exceeds 60 minutes, use air transport if available, otherwise stabilise at the nearest hospital and plan a transfer (rule E3). (source: NHAI incident management rules; team rule E3)
+5. NHAI norm: one ambulance deployed for roughly every 50 km of project highway, generally at 50-60 km intervals. (source: PIB statement on NHAI ambulances)
+6. PM RAHAT cashless scheme: treatment of up to Rs 1.5 lakh for up to 7 days at designated hospitals for road crash victims. (source: PM RAHAT scheme as summarised in the brief)
+7. Prefer a PM RAHAT designated hospital only inside the near-tie time band (default 5 minutes); never trade clinical capability for designation. (source: team design, hospital ranking)
+8. A conscious, stable victim who asks for cashless care goes to the nearest designated hospital that can treat the injury, if still within the time limit. (source: team design, hospital ranking)
+9. eDAR authentication timelines: 24 hours, or 48 hours if the injury is life-threatening. (source: eDAR process as summarised in the brief)
+10. Good Samaritan protections: a bystander who helps a crash victim cannot be forced to reveal identity, pay hospital charges or be held liable for the act of helping. (source: Good Samaritan rules as summarised in the brief)
+11. Volunteers alerted ahead of the scene may only call for help, warn traffic and give first aid within their training. They must not move a victim unless there is immediate danger. (source: team design; Good Samaritan limits)
+12. Triage T1: fire = yes is Critical; send fire service and an ambulance. (source: team decision table, pending clinician review)
+13. Triage T2: trapped = yes is Critical; send a crane or cutter and an ambulance. (source: team decision table, pending clinician review)
+14. Triage T3: five or more casualties, or a bus involved, is a mass casualty incident: 3 ambulances, 2 hospitals pre-alerted, supervisor alerted. (source: START mass-casualty triage; team decision table)
+15. Triage T4: a pedestrian or two-wheeler casualty who is unresponsive or of unknown responsiveness is Critical. (source: CDC Field Triage Guidelines 2021; team decision table)
+16. Triage T5: a head-on collision is Critical; send an ambulance and a patrol. (source: CDC Field Triage Guidelines 2021 mechanism of injury; team decision table)
+17. Triage T6: a rear-end crash where everyone is walking and nobody is trapped is Minor; send a patrol, an ambulance only if requested. (source: START walking wounded; team decision table)
+18. Triage T0: when no triage rule matches, treat the case as Critical until confirmed and send an ambulance. (source: team safe default)
+19. Severity is the highest severity of any matched triage rule; assets of every matched rule are combined. (source: team design, collect hit policy)
+20. Provisional P1: a phone crash alert with nobody on the line is Critical at once; treat the person as unresponsive and dispatch without waiting. (source: team decision table)
+21. Provisional P2: an AIS-140 panic with no other report within 2 km and 15 minutes is provisional; the operator calls the registered contact within 1 minute. (source: AIS-140 panic button specification; team decision table)
+22. Provisional P3: if the P2 call is unanswered and the vehicle has been stopped on the carriageway for 3 minutes, send the nearest patrol; add an ambulance on confirmation or a second report. (source: team decision table)
+23. Provisional P4: a 112 app SOS with location only is provisional; a silent line is handled as P1. (source: team decision table)
+24. Provisional P5: a machine alert that merges with a human report becomes confirmed; human facts fill the record and the most precise location wins. (source: team decision table)
+25. Provisional P6: unconfirmed after 10 minutes and the unit finds nothing is a false alarm; record the reason. (source: team decision table)
+26. Location precedence when merging: device GNSS first, then Android Emergency Location Service on 112 (often within 50 m), then the operator-entered chainage. (source: team design; Android ELS)
+27. Merge M1: a new report joins an open case if it is on the same carriageway, within 2 km and 15 minutes, with no contradicting facts. (source: team design)
+28. A close but contradictory report opens a new case flagged possible_duplicate; the operator decides. (source: team design, rule M1)
+29. A low reporter trust score never blocks a critical dispatch; it only flags the case for the operator. (source: team design)
+30. Escalation E4: if a pre-alerted hospital has not acknowledged within 3 minutes, the operator calls the hospital. (source: team decision table)
+31. Escalation E5: 15 minutes after the first alarm with no unit on scene, alert the supervisor. (source: team decision table)
+32. Hospital need H1: a suspected head injury needs CT 24x7 and neurosurgery on call. (source: CDC Field Triage Guidelines 2021; team decision table)
+33. Hospital need H2: trapped, major bleeding or several injuries need a trauma bay, blood bank and surgery. (source: team decision table, pending clinician review)
+34. Hospital need H3: burns need a burns unit. Hospital need H4: suspected stable fractures need orthopaedics. Hospital need H5: minor injury needs any casualty department. (source: team decision table)
+35. Hospital capability data older than 12 hours counts as unknown and the hospital is not treated as capable. (source: team design)
+36. Crew findings on scene override earlier reports and re-run triage, which may change the target hospital before the patient leaves the scene. (source: team design)
+37. A vehicle on the wrong carriageway must drive to the nearest usable interchange, turn and come back; ETAs include this detour. (source: team design; expressway geometry)
+38. Free-text reports may be parsed by a language model into fields, but the operator confirms the fields before anything is dispatched; the model never decides dispatch or hospital. (source: team design)
+39. Every decision must cite the rule that fired; simulated inputs must be labelled as simulated. (source: hackathon rules; team design)

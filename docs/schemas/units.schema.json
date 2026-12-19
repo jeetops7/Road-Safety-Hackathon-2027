@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "units.json",
+  "type": "object",
+  "required": [
+    "units"
+  ],
+  "properties": {
+    "ambulances_per_50km_norm": {
+      "description": "flag: NHAI norm of ~1 ambulance per 50 km is the basis for site count"
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "unit_id",
+          "type",
+          "name",
+          "base_chainage_km",
+          "base_carriageway",
+          "assumed"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "ambulance",
+              "patrol",
+              "crane",
+              "fire_service"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "base_site": {
+            "type": "string"
+          },
+          "base_chainage_km": {
+            "type": "number"
+          },
+          "base_carriageway": {
+            "enum": [
+              "pune_bound",
+              "mumbai_bound"
+            ]
+          },
+          "chainage_km": {
+            "type": "number"
+          },
+          "carriageway": {
+            "enum": [
+              "pune_bound",
+              "mumbai_bound"
+            ]
+          },
+          "status": {
+            "enum": [
+              "available",
+              "dispatched",
+              "on_scene",
+              "transporting",
+              "returning"
+            ]
+          },
+          "assumed": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "extra_108_ambulance_template": {
+      "type": "object"
+    },
+    "state_108_backup": {
+      "description": "ASSUMED state 108 ambulances that only a T3 mass casualty may call",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["unit_id", "type", "base_chainage_km", "base_carriageway", "backup_108", "activation_delay_min", "assumed"],
+        "properties": {
+          "backup_108": {"const": true},
+          "activation_delay_min": {"type": "number", "minimum": 0},
+          "assumed": {"const": true}
+        }
+      }
+    }
+  }
+}

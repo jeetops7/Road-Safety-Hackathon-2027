@@ -155,7 +155,8 @@ def snapshot() -> Dict[str, Any]:
         "notifications": sim.notifications[-10:],
         "operator_queue": sim.operator_queue[-10:],
         "volunteer_alerts": sim.volunteer_alerts[-10:],
-        "settings": {"tau_min": sim.tau_min, "air_available": sim.air, "extra_108": sim.unit("AMB-108") is not None},
+        "settings": {"tau_min": sim.tau_min, "air_available": sim.air, "extra_108": sim.unit("AMB-108") is not None,
+                     "e3_mode": config.E3_MODE, "e3_modes": list(config.E3_MODES), "e3_mode_labels": config.E3_MODE_LABELS},
     }
 
 
@@ -191,6 +192,7 @@ class Settings(BaseModel):
     tau_min: Optional[float] = None
     air_available: Optional[bool] = None
     extra_108: Optional[bool] = None
+    e3_mode: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -233,6 +235,10 @@ def settings(body: Settings):
             sim.air = body.air_available
         if body.extra_108:
             sim.enable_extra_108()
+        if body.e3_mode is not None:
+            if body.e3_mode not in config.E3_MODES:
+                raise HTTPException(status_code=422, detail=f"e3_mode must be one of {list(config.E3_MODES)}")
+            config.E3_MODE = body.e3_mode  # live: the next decision uses it; every trace records the mode it ran under
         return snapshot()
 
 
@@ -353,6 +359,50 @@ def coverage():
     return {"available": True, **json.loads(COVERAGE_FILE.read_text(encoding="utf-8"))}
 
 
+def _read_csv(name: str) -> List[Dict[str, Any]]:
+    import csv
+    f = config.RESULTS / name
+    if not f.exists():
+        return []
+    def conv(v: str) -> Any:
+        if v in ("True", "False"):
+            return v == "True"
+        try:
+            return float(v) if any(ch in v for ch in ".e") else int(v)
+        except ValueError:
+            return v if v != "" else None
+    with open(f, newline="", encoding="utf-8") as fh:
+        return [{k: conv(v) for k, v in row.items()} for row in csv.DictReader(fh)]
+
+
+@app.get("/api/results")
+def results():
+    """Every number on the Results page, read from files the result scripts wrote (results/*.csv, coverage_segments.json),
+    with the assumptions behind them. Nothing here is computed on request; re-run the scripts to refresh."""
+    cov = json.loads(COVERAGE_FILE.read_text(encoding="utf-8")) if COVERAGE_FILE.exists() else None
+    if cov:
+        cov.pop("segments", None)
+    return {
+        "label": "SIMULATED: every number below comes from simulation with ASSUMED speeds, unit sites and hospital capabilities",
+        "compare": _read_csv("compare_policies.csv"),
+        "mci": _read_csv("mci.csv"),
+        "coverage": cov,
+        "assumptions": {
+            "n_crashes": 500, "days": 60, "ambulances": 2, "placement": "uniform along the corridor (no crash-zone data yet)",
+            "accept_delay_min": config.UNIT_ACCEPT_DELAY_MIN, "load_min": config.LOAD_MIN, "handover_min": config.HANDOVER_MIN,
+            "tau_min": config.TAU_MIN, "e3_limit_min": config.E3_HOSPITAL_ETA_MIN, "air_ambulance": config.AIR_AMBULANCE_AVAILABLE,
+            "speeds": "ambulance 80/70 km/h day/night on the expressway, 35/30 km/h on access roads (ASSUMED)",
+            "unstable_share": "head 0.45, trauma 0.40, burns 0.25, ortho 0.05, minor 0 (ASSUMED; only for E3 unstable_only in the comparison)",
+            "hospital_capabilities": "ASSUMED (names and locations are real OSM data)",
+            "nearest_lacks": "share of crashes whose nearest hospital cannot treat: 0.3 / 0.5 / 0.7 sensitivity, 0.677 reference (JEHP 2021, Puducherry referral share)",
+            "mci": f"state 108 back-up: 4 ambulances at Panvel, Khopoli, Lonavala, Talegaon, +10 min activation (ASSUMED); walking wounded share up to {config.WALKING_WOUNDED_PER_TRIP} per trip (ASSUMED)",
+            "coverage": "2 ambulances at ASSUMED toll-plaza sites, night speeds, 100 m segments; capable = trauma bay + blood bank + general surgery",
+        },
+        "e3_mode_labels": config.E3_MODE_LABELS,
+        "charts": ["results/compare_policies.png", "results/coverage.png"],
+    }
+
+
 @app.post("/api/search")
 def search(body: Query):
     hits = session.kb.retrieve(body.query, top_k=6) if body.query.strip() else []
@@ -369,6 +419,7 @@ def index():
     return FileResponse(WEB / "index.html")
 
 
+app.mount("/results", StaticFiles(directory=config.RESULTS, check_dir=False), name="results")
 app.mount("/", StaticFiles(directory=WEB), name="web")
 
 

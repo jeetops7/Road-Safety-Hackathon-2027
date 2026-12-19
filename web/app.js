@@ -13,7 +13,7 @@ const STORE = 'crash.layers';
 const layers = Object.assign({prov: true, conf: true, done: false, ambulance: true, patrol: true, crane: true, fire_service: true, hospitals: true, coverage: false},
   (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })());
 const LAYER_DEFS = [['prov','Provisional','#FFB340'], ['conf','Confirmed','#FF5C4D'], ['done','Closed / false alarm','#8A93A6'], null,
-  ['ambulance','Ambulance'], ['patrol','Patrol'], ['crane','Crane'], ['fire_service','Fire'], null, ['hospitals','Hospitals'], ['coverage','Coverage']];
+  ['ambulance','Ambulance'], ['patrol','Patrol'], ['crane','Crane'], ['fire_service','Fire'], null, ['hospitals','Hospitals'], ['coverage','Coverage ≤10 / 10–20 / >20 min']];
 const caseKey = (c) => (c.status === 'provisional' ? 'prov' : c.status === 'confirmed' ? 'conf' : 'done');
 let S = null, picked = null, tab = 'incidents', fresh = false, busy = false, query = '', covData = null, covAsked = false;
 const pins = new Map();
@@ -30,6 +30,7 @@ const world = Globe({animateIn: false, rendererConfig: {antialias: true, alpha: 
   .pointOfView(HOME)
   .htmlLat('lat').htmlLng('lng').htmlAltitude(0.0004).htmlElement((d) => d.el)
   .pathPoints('pts').pathPointLat((p) => p[0]).pathPointLng((p) => p[1]).pathPointAlt(0.0003).pathTransitionDuration(0)
+  // path widths are in screen pixels in this globe.gl build (LineMaterial, worldUnits off)
   .pathColor((d) => d.color).pathStroke((d) => d.w).pathDashLength((d) => d.dash || 1).pathDashGap((d) => (d.dash ? d.dash : 0)).pathDashAnimateTime(0)
   .ringColor((d) => (t) => `rgba(${d.rgb},${(1 - t) * 0.85})`).ringAltitude(0.0004)
   .ringMaxRadius((d) => d.r).ringPropagationSpeed(0.25).ringRepeatPeriod((d) => d.period);
@@ -73,6 +74,14 @@ function pinData() {
     o.el.querySelector('i').onclick = () => window.open('hospital.html#' + h.hospital_id, '_blank');
     out.push(o);
   }
+  if (layers.coverage && covData && covData.available && covData.plus1) {
+    const p = covData.plus1, line = S.corridor.lines[p.carriageway] || S.corridor.lines.pune_bound;
+    const pt = line[Math.min(line.length - 1, Math.round(p.site.chainage_km / 0.5))];
+    const o = pin('bestnext', 'pin bestnext'); o.lat = pt[0]; o.lng = pt[1];
+    o.el.innerHTML = `<i>+</i><span class="lab">Best next unit · km ${p.site.chainage_km}</span>`;
+    showTip(o.el.querySelector('i'), `<b>Best site for one more ambulance</b><br><span>${esc(p.site.name)}, km ${p.site.chainage_km} ${esc(CW[p.carriageway])}<br>Corridor within 10 min: ${Math.round(covData.baseline.within_10 * 100)}% → ${Math.round(p.within_10 * 100)}%<br>Greedy pick from OSM toll/service sites · ASSUMED speeds, night</span>`);
+    out.push(o);
+  }
   for (const u of S.units) {
     if (!layers[u.type]) continue;
     const o = pin('u' + u.unit_id, `pin unit s-${u.status}`); o.lat = u.lat; o.lng = u.lon;
@@ -86,18 +95,18 @@ function pinData() {
 function paintGlobe() {
   const paths = [];
   const C = S.corridor;
-  paths.push({pts: C.lines.pune_bound, color: 'rgba(120,180,255,.95)', w: 0.010});
-  paths.push({pts: C.lines.mumbai_bound, color: 'rgba(255,170,110,.95)', w: 0.010});
+  paths.push({pts: C.lines.pune_bound, color: 'rgba(120,180,255,.95)', w: 2.5});
+  paths.push({pts: C.lines.mumbai_bound, color: 'rgba(255,170,110,.95)', w: 2.5});
   if (layers.coverage && covData && covData.available) {
     const L = C.lines;
     for (const sg of covData.segments) {
       const line = L[sg.cw === 'pune_bound' ? 'pune_bound' : 'mumbai_bound'];
       const i = Math.min(line.length - 2, Math.round(sg.km / 0.5));
-      const ok10 = sg.eta <= 10, col = ok10 ? 'rgba(94,224,160,.9)' : sg.ok60 ? 'rgba(255,179,64,.9)' : 'rgba(255,92,77,.9)';
-      paths.push({pts: [line[i], line[i + 1]], color: col, w: 0.022});
+      const col = sg.eta <= 10 ? 'rgba(94,224,160,.9)' : sg.eta <= 20 ? 'rgba(255,179,64,.9)' : 'rgba(255,92,77,.9)';  // ambulance ETA: green <= 10, amber 10-20, red > 20 min
+      paths.push({pts: [line[i], line[i + 1]], color: col, w: 7});
     }
   }
-  for (const u of S.units) if (u.route && u.route.length > 1 && layers[u.type]) paths.push({pts: u.route, color: u.type === 'ambulance' ? 'rgba(255,255,255,.95)' : 'rgba(255,179,64,.9)', w: 0.016, dash: u.status === 'dispatched' ? 0.02 : 0});
+  for (const u of S.units) if (u.route && u.route.length > 1 && layers[u.type]) paths.push({pts: u.route, color: u.type === 'ambulance' ? 'rgba(255,255,255,.95)' : 'rgba(255,179,64,.9)', w: 4, dash: u.status === 'dispatched' ? 0.02 : 0});
   world.pathsData(paths);
   world.htmlElementsData(pinData());
   const vis = S.cases.filter((c) => layers[caseKey(c)] && c.status !== 'false_alarm' || (c.status === 'false_alarm' && layers.done));
@@ -112,7 +121,7 @@ async function api(path, body) {
   return r.json();
 }
 async function act(path, body) {
-  if (busy) return;
+  if (busy || demoOn()) return;  // the demo owns the clock while it runs, so manual clicks cannot change its course
   setBusy(true);
   const before = S ? S.investigations.length : 0, ids = new Set(S ? S.cases.map((c) => c.case_id) : []);
   try {
@@ -144,6 +153,9 @@ function render() {
   if (!S.scenarios.some((e) => e.event_id === picked)) picked = S.scenarios.length ? S.scenarios[0].event_id : null;
   paintMenu();
   $('#btn-inject').disabled = busy || !S.scenarios.length;
+  const st = S.settings;
+  $('#e3mode').innerHTML = st.e3_modes.map((m) => `<button data-m="${m}" class="${m === st.e3_mode ? 'on' : ''}" title="${esc(st.e3_mode_labels[m])}">${m === 'unstable_only' ? 'unstable only' : m}</button>`).join('');
+  $('#e3note').textContent = st.e3_mode === 'unstable_only' ? 'pending clinician review' : st.e3_mode === 'off' ? 'not clinically reviewed' : 'as drafted';
   $('#engine').innerHTML = S.engines.map((e) => `<button data-e="${e}" class="${e === S.engine ? 'on' : ''}">${ENGINE_LABEL[e]}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   paintLayers(); paintGlobe(); pane();
@@ -209,7 +221,8 @@ function trace() {
     }).join('');
     return `<div class="inv"><div class="hd"><h3>${esc(inv.event.type)}</h3>
       <span class="tag ${risk === 'MINOR' ? 'ice' : 'red'}">${esc(inv.risk_level)}</span>
-      <span class="tag">${esc(inv.clock)} · ${esc(inv.brain)}</span>${inv.simulated ? '<span class="tag warn">SIMULATED</span>' : ''}</div>
+      <span class="tag">${esc(inv.clock)} · ${esc(inv.brain)}</span>${inv.simulated ? '<span class="tag warn">SIMULATED</span>' : ''}
+      <span class="tag e3" title="${esc(inv.e3_mode_label || '')}">E3 mode: ${esc(inv.e3_mode || '?')}${inv.e3_mode === 'unstable_only' ? ' · pending clinician review' : ''}</span></div>
       <div class="summary">${esc(inv.summary)}</div><div class="tl">${steps}</div></div>${idx < S.investigations.length - 1 ? '<div class="eyebrow">Earlier</div>' : ''}`;
   }).join('');
 }
@@ -333,7 +346,60 @@ $('#btn-auto').onclick = () => {
   $('#btn-auto').textContent = auto ? 'Auto · on' : 'Auto';
 };
 $('#btn-reset').onclick = () => act('reset', {});
+$('#e3mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('settings', {e3_mode: b.dataset.m}); });
 $('#engine').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act('engine', {engine: b.dataset.e}); });
 
-api('state').then((s) => { S = s; render(); });
+// ---------- demo mode (button or ?demo=1): deterministic, fixed pace ----------
+// Each scenario starts from a reset, so the run never depends on what happened before; the simulator itself is deterministic.
+const DEMO = [
+  {id: 'S1', ticks: 26, caption: 'S1 · Night head-on, driver trapped · a second caller 3 min later is merged into the same case (M1)'},
+  {id: 'S3', ticks: 19, caption: 'S3 · Phone crash alert, nobody speaks · dispatch without waiting (P1)'},
+  {id: 'S4', ticks: 11, caption: 'S4 · AIS-140 panic, contact does not answer (P2) → patrol first (P3) → false alarm (P6)'},
+];
+const DEMO_MS = 1500;  // 1 simulated minute per 1.5 s
+let demoRun = 0;
+function demoOn() { return $('#btn-demo').classList.contains('on'); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function demoBanner(text) {
+  let b = $('#demobar');
+  if (!b) { b = document.createElement('div'); b.id = 'demobar'; document.body.appendChild(b); }
+  b.hidden = !text; b.innerHTML = text ? `<b>DEMO</b><span>${esc(text)}</span><em>SIMULATED INPUT</em>` : '';
+}
+async function runDemo() {
+  const me = ++demoRun;
+  if (auto) $('#btn-auto').click();
+  $('#btn-demo').classList.add('on'); $('#btn-demo').textContent = '■ Stop demo';
+  const live = () => me === demoRun;
+  try {
+    for (let k = 0; k < DEMO.length && live(); k++) {
+      const sc = DEMO[k];
+      demoBanner(`${k + 1}/${DEMO.length} · ${sc.caption}`);
+      S = await api('reset', {}); tab = 'incidents'; render();
+      await sleep(600); if (!live()) break;
+      const before = S.investigations.length;
+      S = await api('inject', {scenario_id: sc.id});
+      const c = S.cases[S.cases.length - 1];
+      if (c) fly(c.lat, c.lon, 0.014);
+      if (S.investigations.length > before) { tab = 'trace'; fresh = true; }
+      render();
+      for (let t = 0; t < sc.ticks && live(); t++) {
+        await sleep(DEMO_MS); if (!live()) break;
+        const n = S.investigations.length;
+        S = await api('tick', {});
+        if (S.investigations.length > n) { tab = 'trace'; fresh = true; }
+        render(); if (dash.open) renderDash();
+      }
+      await sleep(2500);
+    }
+    if (live()) demoBanner('Demo complete · S2 (mass casualty) is still available from the scenario menu');
+  } finally {
+    if (live()) { $('#btn-demo').classList.remove('on'); $('#btn-demo').textContent = '▶ Demo'; demoRun++; setTimeout(() => demoBanner(''), 6000); }
+  }
+}
+$('#btn-demo').onclick = () => {
+  if ($('#btn-demo').classList.contains('on')) { demoRun++; $('#btn-demo').classList.remove('on'); $('#btn-demo').textContent = '▶ Demo'; demoBanner(''); }
+  else runDemo();
+};
+
+api('state').then(async (s) => { S = s; if (layers.coverage) { covAsked = true; covData = await api('coverage'); } render(); if (new URLSearchParams(location.search).get('demo') === '1') runDemo(); });
 })();

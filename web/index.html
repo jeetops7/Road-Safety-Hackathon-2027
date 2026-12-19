@@ -14,7 +14,7 @@
 
 <header class="top">
   <div class="mark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 20 10 4M20 20 14 4M12 6v3M12 12v3M12 18v2"/></svg><b>Expressway crash response</b><span>Mumbai–Pune · rules-driven</span></div>
-  <div class="status"><i id="live"></i><span id="tick">19:30</span><em id="retrieval"></em><em id="rengine"></em><em class="simtag">SIMULATED INPUT</em></div>
+  <div class="status"><i id="live"></i><span id="tick">19:30</span><em id="retrieval"></em><em id="rengine"></em><em class="simtag">SIMULATED INPUT</em><a class="hlink" href="results.html" target="_blank">Results</a></div>
 </header>
 
 <nav class="layers" id="layers" aria-label="Filters"></nav>
@@ -30,27 +30,37 @@
   <section id="pane"></section>
 </aside>
 
-<footer class="dock" id="dock">
-  <button class="primary" id="btn-tick">Advance 1 min</button>
-  <button id="btn-auto">Auto</button>
-  <span class="sep"></span>
-  <div class="pick">
-    <button id="pick-btn" class="pickbtn" aria-haspopup="listbox"><span id="pick-label">Scenario</span><svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
-    <div class="menu" id="menu" hidden>
-      <div class="msearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="msearch" placeholder="Search scenarios…" autocomplete="off"></div>
-      <div class="mlist" id="mlist"></div>
+<footer class="dock dock2" id="dock">
+  <div class="drow">
+    <button class="primary" id="btn-tick">Advance 1 min</button>
+    <button id="btn-auto">Auto</button>
+    <button id="btn-demo" title="Reset, then play S1, S3 and S4 at a fixed pace (also ?demo=1)">▶ Demo</button>
+    <span class="sep"></span>
+    <div class="pick">
+      <button id="pick-btn" class="pickbtn" aria-haspopup="listbox"><span id="pick-label">Scenario</span><svg width="10" height="6" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg></button>
+      <div class="menu" id="menu" hidden>
+        <div class="msearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="msearch" placeholder="Search scenarios…" autocomplete="off"></div>
+        <div class="mlist" id="mlist"></div>
+      </div>
     </div>
+    <button id="btn-inject">Inject</button>
+    <span class="sep"></span>
+    <button id="btn-intake">Intake</button>
+    <button id="btn-cases">Case table</button>
+    <a class="dlink" href="hospital.html" target="_blank">Hospital board</a>
+    <a class="dlink" href="results.html" target="_blank">Results</a>
   </div>
-  <button id="btn-inject">Inject</button>
-  <span class="sep"></span>
-  <button id="btn-intake">Intake</button>
-  <button id="btn-cases">Case table</button>
-  <a class="dlink" href="hospital.html" target="_blank">Hospital board</a>
-  <span class="sep"></span>
-  <span class="plabel">Report parser</span>
-  <nav class="seg small" id="engine"></nav>
-  <span class="sep"></span>
-  <button id="btn-reset" class="ghost">Reset</button>
+  <div class="drow small">
+    <span class="plabel" title="What E3 does when capable care is over 60 min away and no air ambulance is available">E3 mode</span>
+    <nav class="seg small" id="e3mode"></nav>
+    <span class="e3note" id="e3note"></span>
+    <span class="sep"></span>
+    <span class="plabel">Report parser</span>
+    <nav class="seg small" id="engine"></nav>
+    <span class="sep"></span>
+    <span class="simtag2">SIMULATED INPUT</span>
+    <button id="btn-reset" class="ghost">Reset</button>
+  </div>
 </footer>
 
 <div class="attr">Imagery © Esri, Maxar, Earthstar Geographics · corridor © OpenStreetMap contributors · <b>SIMULATED INPUT</b>: alarms, unit positions and hospital capabilities are simulated or assumed</div>

@@ -1,0 +1,112 @@
+/* Design tokens: the single source for type, colour, spacing and shape on every page.
+   Inter is vendored (web/vendor/inter, SIL OFL 1.1) so the UI works offline; the system UI stack is the fallback. */
+@font-face{font-family:"Inter";src:url("vendor/inter/InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+
+:root{
+  /* type */
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;  /* only inside collapsed JSON details */
+  --fs-xs:12px;--fs-sm:14px;--fs-md:16px;--fs-lg:20px;--fs-xl:28px;
+  --fw-regular:400;--fw-medium:500;--fw-semibold:600;
+  --lh-tight:1.2;--lh-normal:1.45;--lh-relaxed:1.6;
+
+  /* spacing: 4 px grid */
+  --line-w:1px;
+  --sp-0:2px;   /* half step: only inside segmented controls, small pills and hairline grids */
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--sp-10:40px;--sp-12:48px;
+
+  /* shape */
+  --r-card:12px;   /* cards, panels, dialogs */
+  --r-ctl:8px;     /* buttons, chips, inputs, tags */
+  --h-btn:36px;    /* every button */
+  --h-hdr:56px;
+
+  /* colour: text */
+  --text-1:rgba(255,255,255,.94);   /* primary */
+  --text-2:rgba(235,240,255,.74);   /* secondary */
+  --text-3:rgba(235,240,255,.56);   /* muted */
+  --text-on-light:#0A0D14;
+
+  /* colour: surfaces and lines */
+  --bg:#04060A;
+  --surface:rgba(12,16,24,.88);
+  --surface-solid:#0E121B;
+  --surface-2:rgba(255,255,255,.05);
+  --surface-3:rgba(255,255,255,.09);
+  --line:rgba(255,255,255,.1);
+  --line-strong:rgba(255,255,255,.2);
+  --scrim:rgba(3,5,9,.6);
+  --shadow:0 18px 50px -20px rgba(0,0,0,.7);
+  --blur:blur(24px) saturate(160%);
+
+  /* colour: one accent for selected states, status colours only for meaning */
+  --accent:#7AA7FF;--accent-bg:rgba(122,167,255,.2);
+  --red:#FF5C4D;--amber:#FFB340;--green:#5EE0A0;--grey:#8A93A6;--white:#FFFFFF;
+  --red-bg:rgba(255,92,77,.15);--amber-bg:rgba(255,179,64,.15);--green-bg:rgba(94,224,160,.14);
+
+  /* rule families (muted) */
+  --fam-T:#F2A7A7;--fam-T-bg:rgba(230,120,120,.16);
+  --fam-P:#EBCB86;--fam-P-bg:rgba(222,180,90,.16);
+  --fam-E:#C8B5F2;--fam-E-bg:rgba(170,140,230,.17);
+  --fam-H:#8FDCCB;--fam-H-bg:rgba(90,190,170,.16);
+  --fam-M:#A9C6F5;--fam-M-bg:rgba(110,160,235,.17);
+
+  /* map markers: glyphs are icon sizes inside 14-18 px symbols, not text, so they sit outside the type scale */
+  --glyph-sm:8px;--glyph:9px;--glyph-lg:11px;
+  --glyph-ink:#04101E;--hosp:#1E5FD0;--hosp-stale:#5B6372;--hosp-stale-bg:#C9CED8;--landmark:#FFE6A8;--bg-2:#0B1220;
+
+  --ease:cubic-bezier(.22,.9,.3,1);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text-1);font-family:var(--font);font-size:var(--fs-sm);line-height:var(--lh-normal);font-weight:var(--fw-regular);-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+b,strong{font-weight:var(--fw-semibold)}
+a{color:var(--accent)}
+code{font-family:inherit;color:var(--text-2)}
+
+/* shared components */
+.card{background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow)}
+.btn,button.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);height:var(--h-btn);padding:0 var(--sp-4);border-radius:var(--r-ctl);border:1px solid var(--line);
+  background:var(--surface-2);color:var(--text-1);font-size:var(--fs-sm);font-weight:var(--fw-medium);line-height:1;white-space:nowrap;cursor:pointer;text-decoration:none;transition:background .15s}
+.btn:hover{background:var(--surface-3)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.primary{background:var(--white);color:var(--text-on-light);border-color:var(--white)}
+.btn.on{background:var(--accent-bg);border-color:var(--accent);color:var(--text-1)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--text-2)}
+.chip,.tag{display:inline-flex;align-items:center;height:20px;padding:0 var(--sp-2);border-radius:var(--r-ctl);font-size:var(--fs-xs);font-weight:var(--fw-medium);line-height:1;white-space:nowrap;background:var(--surface-3);color:var(--text-2)}
+.tag.ok{background:var(--green-bg);color:var(--green)}.tag.warn{background:var(--amber-bg);color:var(--amber)}.tag.red{background:var(--red-bg);color:var(--red)}
+.rchip{display:inline-flex;align-items:center;height:20px;padding:0 var(--sp-1);border-radius:var(--r-ctl);font-size:var(--fs-xs);font-weight:var(--fw-semibold);line-height:1;border:1px solid transparent;flex:none}
+.rchip.f-T{background:var(--fam-T-bg);color:var(--fam-T)}.rchip.f-P{background:var(--fam-P-bg);color:var(--fam-P)}.rchip.f-E{background:var(--fam-E-bg);color:var(--fam-E)}
+.rchip.f-H{background:var(--fam-H-bg);color:var(--fam-H)}.rchip.f-M{background:var(--fam-M-bg);color:var(--fam-M)}
+.input{height:var(--h-btn);padding:0 var(--sp-3);border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface-2);color:var(--text-1);font-size:var(--fs-sm);outline:none}
+.input:focus{border-color:var(--accent)}
+select.input option{background:var(--surface-solid)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* shared header: one slim row on every page */
+.hbar{position:fixed;top:0;left:0;right:0;height:var(--h-hdr);padding:0 var(--sp-5);display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);z-index:6;
+  background:linear-gradient(180deg,rgba(4,6,10,.94) 0%,rgba(4,6,10,.62) 65%,rgba(4,6,10,0) 100%)}
+.hbar .mark{display:flex;align-items:center;gap:var(--sp-2);white-space:nowrap;color:var(--text-1);text-decoration:none;flex:none}
+.hbar .mark b{font-size:var(--fs-md);font-weight:var(--fw-semibold)}
+.hright{display:flex;align-items:center;gap:var(--sp-4);white-space:nowrap;flex:none}
+.clock{font-size:var(--fs-sm);color:var(--text-1);font-variant-numeric:tabular-nums}
+.simbadge{font-size:var(--fs-xs);color:var(--text-3);cursor:default}
+.hlinks{display:flex;align-items:center}
+.hlink{all:unset;font-size:var(--fs-sm);color:var(--text-2);cursor:pointer;padding:var(--sp-1) 0}
+.hlink+.hlink:before{content:"·";color:var(--text-3);padding:0 var(--sp-2);display:inline-block}
+.hlink:hover,.hlink[aria-current=page]{color:var(--text-1)}
+.hlink:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* content pages (results, hospital board, about) */
+body.page{min-height:100vh;background:radial-gradient(120% 90% at 40% 0,var(--bg-2),var(--bg) 60%)}
+.page main{max-width:1200px;margin:0 auto;padding:calc(var(--h-hdr) + var(--sp-6)) var(--sp-8) var(--sp-12)}
+.page h1{font-size:var(--fs-xl);font-weight:var(--fw-semibold);line-height:var(--lh-tight);margin-bottom:var(--sp-2)}
+.page h2{font-size:var(--fs-lg);font-weight:var(--fw-semibold);line-height:var(--lh-tight);margin:var(--sp-8) 0 var(--sp-2)}
+.page h3{font-size:var(--fs-md);font-weight:var(--fw-semibold);margin:var(--sp-4) 0 var(--sp-2)}
+.page p,.page li{font-size:var(--fs-md);line-height:var(--lh-relaxed);color:var(--text-2);max-width:880px}
+.page .sub{font-size:var(--fs-sm);color:var(--text-2);line-height:var(--lh-normal);max-width:880px}
+.page table{width:100%;border-collapse:collapse;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.page th{text-align:left;font-size:var(--fs-xs);font-weight:var(--fw-semibold);color:var(--text-3);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line)}
+.page td{padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line);vertical-align:top}
+.page .sim{font-size:var(--fs-xs);font-weight:var(--fw-regular);color:var(--text-3);margin-left:var(--sp-3);vertical-align:middle}

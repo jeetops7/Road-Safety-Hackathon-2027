@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>About · Expressway crash response</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* About page: tokens only. Every statement here is taken from README.md and STATUS.md. */
+.lede{font-size:var(--fs-md);line-height:var(--lh-relaxed);color:var(--text-1);max-width:880px;margin-top:var(--sp-3)}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-3);margin-top:var(--sp-3)}
+.num{padding:var(--sp-4)}
+.num .v{font-size:var(--fs-xl);font-weight:var(--fw-semibold);line-height:var(--lh-tight)}
+.num .l{font-size:var(--fs-sm);color:var(--text-1);margin-top:var(--sp-2);line-height:var(--lh-normal)}
+.num .s{font-size:var(--fs-xs);color:var(--text-3);margin-top:var(--sp-2);line-height:var(--lh-normal)}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-3);margin-top:var(--sp-3);counter-reset:step}
+.step{padding:var(--sp-4);position:relative}
+.step h3{margin:0 0 var(--sp-2);font-size:var(--fs-md)}
+.step h3:before{counter-increment:step;content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:var(--r-ctl);background:var(--accent-bg);color:var(--text-1);font-size:var(--fs-xs);margin-right:var(--sp-2)}
+.step p{font-size:var(--fs-sm);line-height:var(--lh-normal)}
+.step .rchip{margin-right:var(--sp-1)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3);margin-top:var(--sp-3)}
+.two .card{padding:var(--sp-4)}
+.two h3{margin-top:0}
+.two ul{padding-left:var(--sp-5)}
+.two li{font-size:var(--fs-sm);margin:var(--sp-1) 0}
+.page ul.plain{padding-left:var(--sp-5)}
+.page ul.plain li{font-size:var(--fs-sm);margin:var(--sp-1) 0}
+.assume{font-size:var(--fs-xs);color:var(--text-3)}
+@media(max-width:1100px){.nums,.flow{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body class="page">
+<header class="hbar">
+  <a class="mark" href="/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20 10 4M20 20 14 4M12 6v3M12 12v3M12 18v2"/></svg><b>Expressway crash response</b></a>
+  <div class="hright"><span class="simbadge">Simulated data</span><nav class="hlinks"><a class="hlink" href="/">Map</a><a class="hlink" href="hospital.html">Hospital board</a><a class="hlink" href="results.html">Results</a><a class="hlink" href="about.html" aria-current="page">About</a></nav></div>
+</header>
+<main>
+<h1>About</h1>
+<p class="lede">Expressway Crash Command is a proof of concept for the Mumbai–Pune Expressway, built for the IIT Madras Road Safety Hackathon 2027 under the theme <b>"Emergency Care that Saves Crash Victims"</b>. It is for the people who run crash response on the corridor: it merges every alarm about a crash into one case, triages it with a decision table, and sends the patient to the <b>nearest hospital that can treat the injury</b>, not just the nearest hospital. Every decision cites its rule ID, and the decisions are made by decision tables, not by an LLM. Everything shown is a simulation: alarms, unit positions and hospital capabilities are simulated or assumed.</p>
+
+<h2>The problem in four numbers</h2>
+<div class="nums">
+  <div class="num card"><div class="v">60 min</div><div class="l">The golden hour: the crash-to-definitive-care limit the engine plans against; rule E3 is flagged when it would be exceeded.</div><div class="s">Source: the hospital rules H1–H5 and E3 (README, "What it does").</div></div>
+  <div class="num card"><div class="v">1 / 50 km</div><div class="l">NHAI ambulance norm; the simulation uses 2 ambulances on the 85 km corridor.</div><div class="s">Source: NHAI ambulance norm (PIB), README credits; corridor length from OpenStreetMap.</div></div>
+  <div class="num card"><div class="v">20 %</div><div class="l">of the corridor is within 10 min of one of those 2 ambulances (32 % with one more at the best site).</div><div class="s">Simulated with ASSUMED unit sites and speeds: <code>results/coverage</code>.</div></div>
+  <div class="num card"><div class="v">74 %</div><div class="l">of the corridor has a hospital that can treat the injury within 60 min of the crash.</div><div class="s">Simulated, hospital capabilities ASSUMED: <code>results/coverage</code>.</div></div>
+</div>
+
+<h2>How it works</h2>
+<div class="flow">
+  <div class="step card"><h3>Alarm</h3><p>A crash is reported by several sources at different times and accuracy: a 1033 call, a phone crash alert, a bus AIS-140 panic button, a 112 app.</p></div>
+  <div class="step card"><h3>One case</h3><p><span class="rchip f-M">M1</span>Reports on the same carriageway within 2 km and 15 min, with no contradicting facts, become one case. A machine alarm with no human report is held, called back, dispatched or stood down by rule (<span class="rchip f-P">P1</span>–<span class="rchip f-P">P6</span>).</p></div>
+  <div class="step card"><h3>Rules decide</h3><p><span class="rchip f-T">T0</span>–<span class="rchip f-T">T6</span> set severity and the units to send; <span class="rchip f-E">E1</span>–<span class="rchip f-E">E5</span> escalate when a unit does not accept, the scene ETA is over 10 min, the golden hour is at risk, a hospital is silent or nothing is on scene after 15 min. Every step shows the rule that fired.</p></div>
+  <div class="step card"><h3>Right hospital</h3><p><span class="rchip f-H">H1</span>–<span class="rchip f-H">H5</span> say what the hospital needs; the engine picks the nearest hospital that has it, prefers PM RAHAT then free ICU beds within a 5-minute band, and treats capability older than 12 h as unknown.</p></div>
+</div>
+
+<h2>What is real and what is simulated or assumed</h2>
+<div class="two">
+  <div class="card"><h3>Real</h3><ul>
+    <li>Road geometry of the expressway (OpenStreetMap, 85.0 km between its two termini)</li>
+    <li>Hospital names and locations (OpenStreetMap)</li>
+    <li>Interchanges as OpenStreetMap junctions</li>
+    <li>The decision logic itself: 4 decision tables and a deterministic <code>decide()</code></li>
+    <li>Satellite imagery (Esri World Imagery)</li>
+  </ul></div>
+  <div class="card"><h3>Simulated or assumed</h3><ul>
+    <li>Every alarm and crash scenario (simulated input)</li>
+    <li>Every hospital capability, bed count, PM RAHAT flag and unit site; all speeds and delays</li>
+    <li>The 4 state 108 back-up ambulances and their 10 min activation delay</li>
+    <li>The <code>unstable_only</code> E3 rule (pending clinician review); no decision-table cell is clinically reviewed</li>
+    <li>Crash placement (uniform); chainage is not the official km marker</li>
+    <li>No real SMS, traffic control, 108/112 or hospital integration: those calls are only logged</li>
+  </ul></div>
+</div>
+
+<h2>How to use the demo</h2>
+<ul class="plain">
+  <li>Press <b>▶ Demo</b> in the dock. It resets and plays three scenarios (S1 night head-on, S3 phone crash alert, S4 AIS-140 panic) at 1 simulated minute per 1.5 s, with the same result every run.</li>
+  <li><b>Incidents</b> tab: open and closed cases, the hospital each patient is going to, the rules fired, and the audit log.</li>
+  <li><b>Agent</b> tab: one plain-English line per decision, with the rule that fired and the simulated time; the raw tool call is under Details.</li>
+  <li><b>Policies</b> tab: the protocol rules, searchable.</li>
+  <li>Outside the demo: pick a scenario, press <b>Inject</b>, then <b>Advance 1 min</b> or <b>Auto</b>; <b>Intake</b> posts your own call. The <b>Layers</b> card shows or hides each marker type and the coverage overlay.</li>
+</ul>
+
+<h2>Key results</h2>
+<ul class="plain">
+  <li><b>Each avoided transfer saves the first hospital's handling time plus about 8 min of driving: 28–68 min</b> at 20–60 min handling, where the nearest hospital cannot treat the injury.</li>
+  <li><b>E3 mode decides whether that saving happens:</b> 0 min with <code>drafted</code>, 48 min with <code>unstable_only</code> (default) and <code>off</code>, at 40 min handling.</li>
+  <li><b>The cost:</b> crashes whose nearest hospital can treat lose 3 / 8 / 13 min at the 10th percentile, because the 2 ambulances are busy longer.</li>
+  <li><b>Mass casualty</b> (S2, 20 casualties): 16 still on scene at 150 min without the 108 back-up, 8 with it.</li>
+</ul>
+<p class="assume">All results come from simulation with ASSUMED speeds, unit sites and hospital capabilities (500 simulated crashes, 2 ambulances, uniform placement, nearest-lacks share 0.5). The model counts minutes only and gives no value to stabilising first. Every number with its assumptions: <a href="results.html">Results</a>.</p>
+
+<h2>Team and credits</h2>
+<ul class="plain">
+  <li><b>Team:</b> Jeet Munshi, Vinayak Rastogi.</li>
+  <li><b>Prior work:</b> LogiFlow Sentinel, the team's own earlier project (FastAPI + globe.gl + LangGraph + FAISS); its shell and RAG module were reused and its logistics logic removed.</li>
+  <li><b>Data:</b> OpenStreetMap contributors (ODbL) via the Overpass API; Natural Earth (public domain) for place names; OSRM public server (fallback routing); Esri World Imagery tiles.</li>
+  <li><b>Software:</b> GoRules ZEN decision engine, globe.gl, FastAPI, the Inter typeface (SIL Open Font License).</li>
+  <li><b>Protocol basis:</b> NHAI incident-management circulars and ambulance norm (PIB); MoRTH road accident report 2025; CDC Field Triage Guidelines 2021; START triage; PM RAHAT scheme; Good Samaritan rules; Android Emergency Location Service; AIS-140. Several are used as summarised in the hackathon brief and should be checked against the originals.</li>
+</ul>
+</main>
+</body>
+</html>

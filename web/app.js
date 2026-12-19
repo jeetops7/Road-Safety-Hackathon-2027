@@ -215,8 +215,8 @@ function paintLayers() {
     ${LAYER_ROWS.map(([k, label, cls, g]) => `<label class="lrow"><span class="lsym pin ${cls}"><i>${g}</i></span><span class="lname">${label}</span><span class="lcount">${n(k)}</span>${box(k)}</label>`).join('')}
     <div class="lrow cases"><span class="lname">Cases</span><label>${box('open')} Open</label><label>${box('done')} Closed</label></div>
     <label class="lrow"><span class="lname">Coverage</span>${box('coverage')}</label>
-    ${layers.coverage ? '<div class="lscale"><span><i style="background:#5EE0A0"></i>≤ 10 min</span><span><i style="background:#FFB340"></i>10–20</span><span><i style="background:#FF5C4D"></i>&gt; 20</span></div>' : ''}
-    <div class="lkey"><span><i style="background:#5EE0A0"></i>free</span><span><i style="background:#FFB340"></i>en route</span><span><i style="background:#FF5C4D"></i>on scene</span><span><i style="background:#fff"></i>to hospital</span></div>
+    ${layers.coverage ? '<div class="lscale"><span><i style="background:var(--green)"></i>≤ 10 min</span><span><i style="background:var(--amber)"></i>10–20</span><span><i style="background:var(--red)"></i>&gt; 20</span></div>' : ''}
+    <div class="lkey"><span><i style="background:var(--green)"></i>free</span><span><i style="background:var(--amber)"></i>en route</span><span><i style="background:var(--red)"></i>on scene</span><span><i style="background:var(--white)"></i>to hospital</span></div>
   </div>`;
 }
 
@@ -232,14 +232,14 @@ function goldenHtml(c) {
   const m = Math.round(c.golden_clock_min);
   return `<span class="gh ${c.golden_clock_running ? 'run' : ''}">${c.golden_clock_running ? '⏱ ' : '✔ '}${m} min${m > 60 ? ' (over the golden hour)' : ''}</span>`;
 }
-const DOT = {provisional: '#FFB340', confirmed: '#FF5C4D', false_alarm: '#8A93A6', closed: '#8A93A6'};
+const DOT = {provisional: 'var(--amber)', confirmed: 'var(--red)', false_alarm: 'var(--grey)', closed: 'var(--grey)'};
 function caseCard(c) {
   const col = SEV[c.severity.toUpperCase()] || SEV.CRITICAL, open = isOpen(c);
   const n = c.casualties_reported;
   const extra = [c.carriageway_unconfirmed ? 'carriageway unconfirmed' : '', c.possible_duplicate ? 'possible duplicate' : '', c.trust_flag ? 'low trust' : ''].filter(Boolean);
   return `<div class="inc ${open ? '' : 'done'}" data-fly="${c.lat},${c.lon}">
       <div class="row"><span class="sev" style="background:${DOT[c.status]}" title="${esc(STAT_LABEL[c.status])}"></span><h4>${esc(caseLabel(c.case_id))} · ${esc(cap(c.crash_type.replace('_', '-')))}</h4>
-        <span class="sevtxt" style="color:${open ? col : 'var(--fg2)'}">${esc(c.severity)}<em>${esc(STAT_LABEL[c.status])}</em></span></div>
+        <span class="sevtxt" style="color:${open ? col : 'var(--text-2)'}">${esc(c.severity)}<em>${esc(STAT_LABEL[c.status])}</em></span></div>
       <div class="meta">km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])} · ${n} casualt${n === 1 ? 'y' : 'ies'} · ${esc(c.sources_label)}${extra.length ? ` · <span class="warn">${esc(extra.join(' · '))}</span>` : ''}</div>
       ${open ? `<div class="meta eta">${goldenHtml(c)}${c.target_hospital_name ? ' → ' + esc(c.target_hospital_name) : ''}</div>` : ''}
       <div class="rules">${c.rules_fired.map(rchip).join('')}</div></div>`;
@@ -395,13 +395,13 @@ function openCases() { dash.open = true; $('#dash').hidden = false; renderDash()
 function closeDash() { dash.open = false; $('#dash').hidden = true; }
 function renderDash() {
   const cs = S.cases;
-  $('#dhead').innerHTML = `<div class="t"><div class="kind">Case table · one row per case · simulated clock ${esc(S.clock_hm)}</div><h2>Cases</h2><div class="sub">${cs.length} total · expand a row for the full timeline with the rule behind each step</div></div><button class="xbtn" id="dash-x" aria-label="Close">×</button>`;
+  $('#dhead').innerHTML = `<div class="t"><div class="kind">Case table · one row per case · simulated clock ${esc(S.clock_hm)}</div><h2>Cases</h2><div class="sub">${cs.length} total · expand a row for the full timeline with the rule behind each step</div></div><button class="btn xbtn" id="dash-x" aria-label="Close">×</button>`;
   const n = (f) => cs.filter(f).length;
   $('#dkpis').innerHTML = [['Open', n((c) => ['provisional','confirmed'].includes(c.status)), ''], ['Provisional', n((c) => c.status === 'provisional'), ''], ['Confirmed', n((c) => c.status === 'confirmed'), ''],
     ['Mass casualty', n((c) => c.severity === 'Mass casualty'), 'hot'], ['False alarms', n((c) => c.status === 'false_alarm'), ''], ['Closed', n((c) => c.status === 'closed'), '']]
     .map(([l, v, c]) => `<div class="dk ${c}"><div class="n">${v}</div><div class="l">${l}</div></div>`).join('');
-  $('#dtools').innerHTML = `<label class="dsearch"><input id="dq" placeholder="Search case, rule, hospital…" value="${esc(dash.q)}" autocomplete="off"></label>
-    <div class="grp" id="dstatus">${[['all','All'],['provisional','Provisional'],['confirmed','Confirmed'],['false_alarm','False alarm'],['closed','Closed']].map(([v, l]) => `<button data-v="${v}" class="${dash.status === v ? 'on' : ''}">${l}</button>`).join('')}</div><span class="cnt" id="dcnt"></span>`;
+  $('#dtools').innerHTML = `<label class="dsearch"><input id="dq" class="input" placeholder="Search case, rule, hospital…" value="${esc(dash.q)}" autocomplete="off"></label>
+    <div class="seg" id="dstatus">${[['all','All'],['provisional','Provisional'],['confirmed','Confirmed'],['false_alarm','False alarm'],['closed','Closed']].map(([v, l]) => `<button data-v="${v}" class="${dash.status === v ? 'on' : ''}">${l}</button>`).join('')}</div><span class="cnt" id="dcnt"></span>`;
   renderTable();
 }
 function renderTable() {
@@ -411,8 +411,8 @@ function renderTable() {
   const body = rows.map((c) => {
     const open = dash.expanded.has(c.case_id);
     const tl = open ? `<tr class="xrow"><td colspan="11"><div class="tlwrap">${c.timeline.map((t) => `<div class="tlrow"><b>${esc(clk(t.t))}</b><span>${esc(t.text)}${t.rule ? `<em>${esc(t.rule)}</em>` : ''}</span></div>`).join('')}</div></td></tr>` : '';
-    return `<tr class="row ${open ? 'open' : ''}" data-id="${c.case_id}"><td class="id">${esc(c.case_id)}</td><td>${c.provisional ? '<span class="tag badge-prov">PROVISIONAL</span>' : esc(STAT_LABEL[c.status])}${c.possible_duplicate ? ' <span class="tag warn">dup?</span>' : ''}</td>
-      <td>${esc(c.severity)}</td><td>${esc(c.crash_type.replace('_', ' '))}</td><td>km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}<small style="display:block;color:var(--fg3)">${esc(c.digipin)} · ${esc(c.location_method.replace('_', ' '))} ±${Math.round(c.accuracy_m)} m</small></td>
+    return `<tr class="row ${open ? 'open' : ''}" data-id="${c.case_id}"><td class="id">${esc(c.case_id)}</td><td>${c.provisional ? '<span class="tag warn">Provisional</span>' : esc(STAT_LABEL[c.status])}${c.possible_duplicate ? ' <span class="tag warn">dup?</span>' : ''}</td>
+      <td>${esc(c.severity)}</td><td>${esc(c.crash_type.replace('_', ' '))}</td><td>km ${c.chainage_km.toFixed(1)} ${esc(CW[c.carriageway])}<small style="display:block;color:var(--text-3)">${esc(c.digipin)} · ${esc(c.location_method.replace('_', ' '))} ±${Math.round(c.accuracy_m)} m</small></td>
       <td>${c.casualties_reported}</td><td>${esc(c.sources_label)}</td><td>${c.rules_fired.map(rchip).join(' ')}</td>
       <td>${esc(c.target_hospital_name || '–')}</td><td>${c.golden_hour.crash_to_care == null ? (c.golden_clock_running ? Math.round(c.golden_clock_min) + ' min …' : '–') : Math.round(c.golden_hour.crash_to_care) + ' min'}</td><td class="m">${esc(c.assigned_units.join(', '))}</td></tr>${tl}`;
   }).join('');
@@ -474,7 +474,7 @@ function paintMenu() {
   const q = $('#msearch').value.trim().toLowerCase();
   const rows = S.scenarios.filter((e) => `${e.type} ${e.region} ${e.location}`.toLowerCase().includes(q));
   $('#mlist').innerHTML = rows.length ? rows.map((e) => `<button class="mi ${e.event_id === picked ? 'on' : ''}" data-id="${e.event_id}" title="${esc(e.summary)}">
-      <span class="sev" style="background:#FF5C4D"></span><span class="mt">${esc(e.event_id)} · ${esc(e.type)}</span><span class="mr">${esc(e.location)}</span></button>`).join('')
+      <span class="sev" style="background:var(--red)"></span><span class="mt">${esc(e.event_id)} · ${esc(e.type)}</span><span class="mr">${esc(e.location)}</span></button>`).join('')
     : '<div class="mnone">No matches</div>';
 }
 const menu = $('#menu');

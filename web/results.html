@@ -5,51 +5,45 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Results · Expressway crash response</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="tokens.css">
 <style>
-:root{--bg:#04060A;--fg:rgba(255,255,255,.94);--fg2:rgba(235,240,255,.64);--fg3:rgba(235,240,255,.4);--line:rgba(255,255,255,.1);--red:#FF5C4D;--amber:#FFB340;--mint:#5EE0A0;--ice:#9CC4FF}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(120% 90% at 40% 0,#0B1220,#04060A 60%);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;min-height:100vh;padding:28px 36px 60px;max-width:1480px;margin:0 auto}
-h1{font-size:1.4rem;margin:0 0 4px;font-weight:600}
-h2{font-size:1.02rem;margin:34px 0 6px;font-weight:600}
-h2 .k{color:var(--fg3);font-weight:500;margin-right:8px}
-.sub{color:var(--fg2);font-size:.86rem;line-height:1.45;max-width:880px}
-.sim{display:inline-block;color:var(--amber);font-weight:700;letter-spacing:.06em;font-size:.72rem;border:1px solid var(--amber);border-radius:99px;padding:3px 10px;margin-left:10px;vertical-align:middle}
-.lead{font-size:1.06rem;line-height:1.5;margin:18px 0 6px;padding:14px 18px;border-left:3px solid var(--mint);background:rgba(94,224,160,.06);border-radius:0 12px 12px 0;max-width:900px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;align-items:start}
-.grid>table{min-width:0}
-.tw{overflow-x:auto}
+/* Results page: tokens only */
+.lead{font-size:var(--fs-md);line-height:var(--lh-normal);margin:var(--sp-4) 0 var(--sp-2);padding:var(--sp-3) var(--sp-4);border-left:3px solid var(--green);background:var(--green-bg);border-radius:0 var(--r-card) var(--r-card) 0;max-width:900px}
+.page h2 .k{color:var(--text-3);font-weight:var(--fw-medium);margin-right:var(--sp-2)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:var(--sp-5);align-items:start;margin-top:var(--sp-3)}
 @media (max-width:1320px){.grid{grid-template-columns:1fr}}
-.assume{font-size:.76rem;color:var(--fg2);line-height:1.5;border:1px dashed rgba(255,179,64,.4);border-radius:12px;padding:10px 12px;background:rgba(255,179,64,.04)}
-.assume b{color:var(--amber);font-size:.66rem;letter-spacing:.1em;display:block;margin-bottom:4px}
-table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
-th{text-align:left;font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600}
-td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.assume{font-size:var(--fs-xs);color:var(--text-2);line-height:var(--lh-normal);border:1px dashed rgba(255,179,64,.4);border-radius:var(--r-card);padding:var(--sp-3);background:rgba(255,179,64,.04)}
+.assume b{color:var(--amber);font-size:var(--fs-xs);display:block;margin-bottom:var(--sp-1)}
 td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
-tr.def td{background:rgba(94,224,160,.05)}
-.big{font-size:1.15rem;font-weight:600}
-.pos{color:var(--mint)}.neg{color:var(--red)}.mid{color:var(--fg2)}
-.pill{font-size:.64rem;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,179,64,.14);color:var(--amber);margin-left:6px;white-space:nowrap}
-.fes{display:flex;height:10px;border-radius:5px;overflow:hidden;min-width:120px;margin-top:4px;gap:2px}
+tr.def td{background:var(--green-bg)}
+.big{font-size:var(--fs-md);font-weight:var(--fw-semibold)}
+.pos{color:var(--green)}.neg{color:var(--red)}.mid{color:var(--text-2)}
+.pill{display:inline-flex;align-items:center;height:20px;font-size:var(--fs-xs);font-weight:var(--fw-medium);padding:0 var(--sp-2);border-radius:var(--r-ctl);background:var(--amber-bg);color:var(--amber);margin-left:var(--sp-2);white-space:nowrap}
+.fes{display:flex;height:8px;border-radius:var(--r-ctl);overflow:hidden;min-width:120px;margin-top:var(--sp-1);gap:var(--sp-0)}
 .fes i{display:block;height:100%}
-.sec{font-size:.74rem;color:var(--fg3);margin-top:6px}
-.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
-.charts img{width:100%;border-radius:12px;background:#fff}
-.charts figcaption{font-size:.74rem;color:var(--fg3);margin-top:4px}
-a{color:var(--ice)}
+.sec{font-size:var(--fs-xs);color:var(--text-3);margin-top:var(--sp-2);max-width:880px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);margin-top:var(--sp-3)}
+.charts img{width:100%;border-radius:var(--r-card);background:var(--white)}
+.charts figcaption{font-size:var(--fs-xs);color:var(--text-3);margin-top:var(--sp-1)}
 .err{color:var(--red)}
-.cmp{display:flex;gap:16px;flex-wrap:wrap}
-.cmp .box{flex:1 1 220px;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.cmp .box .l{font-size:.7rem;color:var(--fg3);letter-spacing:.08em;text-transform:uppercase}
-.cmp .box .v{font-size:1.7rem;font-weight:600;margin-top:4px}
-.cmp .box .s{font-size:.78rem;color:var(--fg2)}
-.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint)}
+.cmp{display:flex;gap:var(--sp-4);flex-wrap:wrap}
+.cmp .box{flex:1 1 220px;border:1px solid var(--line);border-radius:var(--r-card);padding:var(--sp-3) var(--sp-4)}
+.cmp .box .l{font-size:var(--fs-xs);color:var(--text-3)}
+.cmp .box .v{font-size:var(--fs-xl);font-weight:var(--fw-semibold);margin-top:var(--sp-1)}
+.cmp .box .s{font-size:var(--fs-xs);color:var(--text-2)}
+.bar{height:8px;border-radius:var(--r-ctl);background:var(--surface-3);margin-top:var(--sp-2);overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
 </style>
 </head>
-<body>
-<div><a href="/">← Back to the map</a></div>
-<h1 style="margin-top:14px">Results <span class="sim">SIMULATED</span></h1>
+<body class="page">
+<header class="hbar">
+  <a class="mark" href="/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20 10 4M20 20 14 4M12 6v3M12 12v3M12 18v2"/></svg><b>Expressway crash response</b></a>
+  <div class="hright"><span class="simbadge">Simulated data</span><nav class="hlinks"><a class="hlink" href="/">Map</a><a class="hlink" href="hospital.html">Hospital board</a><a class="hlink" href="results.html" aria-current="page">Results</a><a class="hlink" href="about.html">About</a></nav></div>
+</header>
+<main>
+<h1>Results</h1>
 <div class="sub" id="label">Loading <code>/api/results</code>…</div>
 <div id="out"></div>
+</main>
 
 <script>
 (() => {
@@ -59,7 +53,7 @@ const pct = (x) => x == null ? '–' : Math.round(x * 100) + '%';
 const sgn = (x) => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(Math.round(x));
 const cls = (x) => x > 0.5 ? 'pos' : x < -0.5 ? 'neg' : 'mid';
 const MODE = {drafted: 'drafted', unstable_only: 'unstable only', off: 'off'};
-const fes = (r) => `<div class="fes" title="faster ${pct(r.share_faster)} / equal ${pct(r.share_equal)} / slower ${pct(r.share_slower)}"><i style="width:${r.share_faster * 100}%;background:var(--mint)"></i><i style="width:${r.share_equal * 100}%;background:rgba(255,255,255,.25)"></i><i style="width:${r.share_slower * 100}%;background:var(--red)"></i></div>`;
+const fes = (r) => `<div class="fes" title="faster ${pct(r.share_faster)} / equal ${pct(r.share_equal)} / slower ${pct(r.share_slower)}"><i style="width:${r.share_faster * 100}%;background:var(--green)"></i><i style="width:${r.share_equal * 100}%;background:var(--line-strong)"></i><i style="width:${r.share_slower * 100}%;background:var(--red)"></i></div>`;
 const assume = (html) => `<aside class="assume"><b>ASSUMPTIONS</b>${html}</aside>`;
 
 fetch('/api/results').then((r) => r.json()).then((R) => {

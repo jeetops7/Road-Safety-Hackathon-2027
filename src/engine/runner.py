@@ -612,7 +612,7 @@ def decide(case: Optional[Case], state: EngineState, event: Optional[Event] = No
                 trace.append(_step(msg, "rule_fired", {"table": "escalation", "rule_id": "E3"}, {"status": "success", "row": r}))
             elif act == "stabilise_and_transfer" and note_rule("E3"):
                 if e3_stabilise:
-                    msg = (f"E3 fired: projected crash-to-care {ground_projection:.0f} min > {config.E3_HOSPITAL_ETA_MIN:.0f}, no air ambulance -> stabilise at the nearest hospital, plan a transfer"
+                    msg = (f"E3 fired (E3 mode {config.E3_MODE}): projected crash-to-care {ground_projection:.0f} min > {config.E3_HOSPITAL_ETA_MIN:.0f}, no air ambulance -> stabilise at the nearest hospital, plan a transfer"
                            + (" (patient unstable: unresponsive and bleeding/trapped; E3 mode unstable_only, ASSUMED)" if config.E3_MODE == "unstable_only" else ""))
                 else:
                     msg = (f"E3 flagged: projected crash-to-care {ground_projection:.0f} min > {config.E3_HOSPITAL_ETA_MIN:.0f}, no air ambulance; E3 mode {config.E3_MODE}: "

@@ -71,8 +71,16 @@ E3_HOSPITAL_ETA_MIN = 60.0
 #   "drafted"       stabilise at the nearest hospital, then transfer (the table as drafted)
 #   "unstable_only" ASSUMED, pending clinician review: stabilise first only if unresponsive = yes AND (major bleeding OR trapped)
 #   "off"           always go direct to the nearest capable hospital; E3 only flags an air ambulance if one is available
-E3_MODE = os.environ.get("E3_MODE", "drafted")  # set E3_MODE=unstable_only or off to switch
 E3_MODES = ("drafted", "unstable_only", "off")
+# Default: unstable_only, an ASSUMED rule PENDING CLINICIAN REVIEW. Set E3_MODE=drafted or off to switch (or use the UI switch).
+E3_MODE = os.environ.get("E3_MODE", "unstable_only")
+if E3_MODE not in E3_MODES:
+    E3_MODE = "unstable_only"
+E3_MODE_LABELS = {
+    "drafted": "drafted: stabilise at the nearest hospital whenever capable care is over 60 min away",
+    "unstable_only": "unstable_only (pending clinician review): stabilise first only if unresponsive and (major bleeding or trapped)",
+    "off": "off: always go direct; E3 only flags an air ambulance if one is available",
+}
 E2_AMBULANCE_RESERVE = 1
 STATE_108_BACKUP = os.environ.get("STATE_108_BACKUP", "1") != "0"  # ASSUMED: 4 state 108 ambulances a T3 mass casualty can call (data/units.json)
 SHARE_WALKING_TRANSPORT = True  # ASSUMED: walking wounded (T6-minor) may share one transport

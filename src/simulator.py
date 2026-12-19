@@ -165,6 +165,8 @@ class CrashSimulator:
             "steps": steps, "summary": f"{case.case_id}: {case.status}, {case.severity}; rules {', '.join(case.rules_fired) or 'none'}",
             "risk_level": case.severity, "policies": list(case.rules_fired), "actions": self.toolbox.audit_log[:n_audit],
             "simulated": case.simulated,
+            "e3_mode": config.E3_MODE,
+            "e3_mode_label": config.E3_MODE_LABELS[config.E3_MODE],
         })
 
     def _reevaluate(self, case: Case, trigger: str) -> Decision:

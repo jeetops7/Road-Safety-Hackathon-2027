@@ -73,9 +73,11 @@ E3_HOSPITAL_ETA_MIN = 60.0
 #   "off"           always go direct to the nearest capable hospital; E3 only flags an air ambulance if one is available
 E3_MODES = ("drafted", "unstable_only", "off")
 # Default: unstable_only, an ASSUMED rule PENDING CLINICIAN REVIEW. Set E3_MODE=drafted or off to switch (or use the UI switch).
-E3_MODE = os.environ.get("E3_MODE", "unstable_only")
-if E3_MODE not in E3_MODES:
-    E3_MODE = "unstable_only"
+E3_MODE_DEFAULT = os.environ.get("E3_MODE", "unstable_only")
+if E3_MODE_DEFAULT not in E3_MODES:
+    E3_MODE_DEFAULT = "unstable_only"
+# E3_MODE is the live value: the UI switch changes it for the running server; Reset (and a page load) restore E3_MODE_DEFAULT
+E3_MODE = E3_MODE_DEFAULT
 E3_MODE_LABELS = {
     "drafted": "drafted: stabilise at the nearest hospital whenever capable care is over 60 min away",
     "unstable_only": "unstable_only (pending clinician review): stabilise first only if unresponsive and (major bleeding or trapped)",

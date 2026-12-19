@@ -32,7 +32,9 @@ const rchip = (r) => `<span class="rchip f-${esc(String(r)[0])}" title="${esc(FA
 const plain = (t) => String(t ?? '').replace(/->/g, '→').replace(/CASE-(\d+)/g, 'Case $1');
 
 // ---------- globe: starts over the expressway ----------
-const HOME = {lat: 18.78, lng: 73.50, altitude: 0.0165};
+const HOME = {lat: 18.78, lng: 73.50, altitude: 0.0165};  // corridor zoom: the whole expressway across the map
+const EARTH = {lat: 19.5, lng: 76.5, altitude: 2.2};      // globe view the app opens on, then flies in
+const goHome = () => world.pointOfView(HOME, 2000);
 const world = Globe({animateIn: false, rendererConfig: {antialias: true, alpha: true, powerPreference: 'high-performance'}})($('#globe'))
   .globeImageUrl('vendor/earth-blue-marble.jpg')
   .bumpImageUrl('vendor/earth-topology.png')
@@ -40,7 +42,8 @@ const world = Globe({animateIn: false, rendererConfig: {antialias: true, alpha: 
   .globeTileEngineUrl((x, y, l) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`)
   .backgroundColor('rgba(0,0,0,0)')
   .atmosphereColor('#8DB8FF').atmosphereAltitude(0.08)
-  .pointOfView(HOME)
+  .pointOfView(EARTH)
+  .onGlobeReady(() => setTimeout(goHome, 300))
   .htmlLat('lat').htmlLng('lng').htmlAltitude(0.0004).htmlElement((d) => d.el)
   .pathPoints('pts').pathPointLat((p) => p[0]).pathPointLng((p) => p[1]).pathPointAlt(0.0003).pathTransitionDuration(0)
   // path widths are in screen pixels in this globe.gl build (LineMaterial, worldUnits off)
@@ -175,7 +178,7 @@ async function act(path, body) {
     const newCase = S.cases.find((c) => !ids.has(c.case_id));
     if (path === 'inject' && newCase) { tab = 'incidents'; fresh = true; fly(newCase.lat, newCase.lon, 0.03); }
     if (S.investigations.length > before && path === 'inject') { fresh = true; tab = 'trace'; }
-    if (path === 'reset') { tab = 'incidents'; world.pointOfView(HOME, 1000); }
+    if (path === 'reset') { tab = 'incidents'; goHome(); }
   } finally { setBusy(false); render(); if (dash.open) renderDash(); }
 }
 function setBusy(b) {
@@ -548,5 +551,8 @@ $('#btn-demo').onclick = () => {
   else runDemo();
 };
 
-api('state').then(async (s) => { S = s; if (layers.coverage) { covAsked = true; covData = await api('coverage'); } render(); if (new URLSearchParams(location.search).get('demo') === '1') runDemo(); });
+api('state').then(async (s) => {
+  // a page load starts from the configured E3 default (the switch is process-wide on the server)
+  if (s.settings.e3_mode_default && s.settings.e3_mode !== s.settings.e3_mode_default) s = await api('settings', {e3_mode: s.settings.e3_mode_default});
+  S = s; if (layers.coverage) { covAsked = true; covData = await api('coverage'); } render(); if (new URLSearchParams(location.search).get('demo') === '1') runDemo(); });
 })();

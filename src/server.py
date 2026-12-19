@@ -51,6 +51,8 @@ class Session:
         self.reset()
 
     def reset(self) -> None:
+        # the E3 switch is process-wide; without this a click on "drafted" outlived every Reset until a restart
+        config.E3_MODE = config.E3_MODE_DEFAULT
         self.sim = CrashSimulator()
 
 
@@ -165,7 +167,7 @@ def snapshot() -> Dict[str, Any]:
         "operator_queue": sim.operator_queue[-10:],
         "volunteer_alerts": sim.volunteer_alerts[-10:],
         "settings": {"tau_min": sim.tau_min, "air_available": sim.air, "extra_108": sim.unit("AMB-108") is not None,
-                     "e3_mode": config.E3_MODE, "e3_modes": list(config.E3_MODES), "e3_mode_labels": config.E3_MODE_LABELS},
+                     "e3_mode": config.E3_MODE, "e3_mode_default": config.E3_MODE_DEFAULT, "e3_modes": list(config.E3_MODES), "e3_mode_labels": config.E3_MODE_LABELS},
     }
 
 

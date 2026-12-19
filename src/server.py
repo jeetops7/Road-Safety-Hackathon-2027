@@ -34,6 +34,15 @@ app = FastAPI(title="Expressway crash-response command layer")
 _lock = threading.Lock()
 
 
+@app.middleware("http")
+async def _revalidate_static(request, call_next):
+    """Static files (HTML/JS/CSS) must be revalidated, so a browser never shows a stale UI after an update."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 class Session:
     def __init__(self, kb: KnowledgeBase) -> None:
         self.kb = kb

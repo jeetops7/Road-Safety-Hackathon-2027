@@ -17,7 +17,7 @@ Branch `jeet/engine`, pushed to https://github.com/jeetops7/Road-Safety-Hackatho
 - **Mass casualty (S2, 20 casualties):** 18 / 17 / 16 still on scene at 60 / 90 / 150 min without the 108 back-up, 17 / 13 / 8 with it.
 - **Speed:** decide() is about 1 ms (fallback or memoised ZEN) and 14–19 ms median (p99 up to 48 ms) for worst-case native ZEN on a busy laptop.
 - **Parser:** llama3.2 scores 50 % vs 69 % for proposing nothing, so Offline is the default.
-- **Tests:** 48 pass.
+- **Tests:** 64 pass.
 
 ## Done
 
@@ -31,6 +31,7 @@ Branch `jeet/engine`, pushed to https://github.com/jeetops7/Road-Safety-Hackatho
   - Globe UI with SIMULATED INPUT always visible.
   - Intake, case table, hospital board, report parser switch (Offline / Claude / Ollama; it never touches the engine; shown only with `?dev=1`, the demo default is Offline).
   - UI for recording: slim header (clock, one "Simulated data" tag, page links), a left column with compact stats and a collapsible Layers card (per-symbol show/hide with counts, Open/Closed cases, coverage), the right panel and dock in reserved regions that cannot overlap, hover-only map labels except units busy on a case, and an Agent tab with one plain-English line per decision (rule chip by family, sim clock, raw tool call under Details).
+  - UI pass 3: one set of design tokens (`web/tokens.css`) and vendored Inter on every page; an About page; header search (offline place index from Natural Earth + OSM + corridor data, `km 34`, `CASE-001`, optional Nominatim fallback); place labels by zoom level (countries → states → cities → towns, villages and corridor landmarks); sharper imagery at corridor zoom (tile level 11 instead of 9). Fixed: Reset (and a page load) now restore the E3 default `unstable_only` (the live switch is process-wide and Reset never restored it); the app flies from the globe to the corridor over 2 s.
   - **This pass:**
     - an E3 mode switch in the dock, live;
     - a **Results page** (`results.html`, `/api/results`) with every number next to its assumption;

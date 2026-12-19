@@ -76,7 +76,7 @@ Even with 6 ambulances, 8 people are still on scene at 150 min.
 
 **So the demo default is now Offline (the structured form).** A model is used only if you set `LLM_BACKEND`.
 
-**Tests:** `.venv\Scripts\python.exe -m pytest -q` (48 tests). They cover:
+**Tests:** `.venv\Scripts\python.exe -m pytest -q` (64 tests). They cover:
 - every rule fires, and unmatched input goes to T0
 - a property test on rule conflicts
 - merge, provisional transitions and hospital ranking
@@ -86,6 +86,7 @@ Even with 6 ambulances, 8 people are still on scene at 150 min.
 - no case closes with a patient left on scene
 - byte-identical reruns of all four scenarios, and the demo sequence played twice through the API
 - the E3 setting endpoint, the Results API and data files against `docs/schemas/`
+- Reset restoring the E3 default, `data/places.json`, `/api/places`, and the `/api/geocode` proxy (cache, offline, 1 request/s)
 
 ## 4. How to run (Windows PowerShell, from a fresh clone)
 
@@ -110,6 +111,7 @@ Open http://localhost:8501 (stop the server with Ctrl+C). Once `jeet/engine` is 
 - **▶ Demo** (or http://localhost:8501/?demo=1) resets and plays S1 → S3 → S4 at 1 simulated minute per 1.5 s, with the same result every run. S2 (mass casualty) stays in the scenario menu.
 - Otherwise pick a scenario, press **Inject**, then **Advance 1 min** or **Auto**.
 - **Intake** posts your own alarm. **Case table** shows timelines. **Hospital board** (`hospital.html`) is the pre-alert view. **Results** (`results.html`) shows the comparison tables.
+- The **search box** in the header finds places (offline, from `data/places.json`), `km 34` (chainage) and `CASE-001`; with internet it also asks Nominatim. **About** (`about.html`) explains the project in one page.
 - The **Coverage** filter colours the corridor by ambulance ETA (green ≤ 10 min, amber 10–20, red > 20) and marks the best site for one more unit.
 
 Scripts (each takes the same `.venv\Scripts\python.exe -m ...` prefix):
@@ -127,6 +129,7 @@ Scripts (each takes the same `.venv\Scripts\python.exe -m ...` prefix):
 .venv\Scripts\python.exe -m scripts.build_rules              # regenerate rules/*.json from the readable source
 .venv\Scripts\python.exe -m scripts.build_corridor           # rebuild data/corridor.json (cached Overpass; --refresh to refetch)
 .venv\Scripts\python.exe -m scripts.build_hospitals          # rebuild hospitals and units
+.venv\Scripts\python.exe -m scripts.build_places             # rebuild data/places.json (search and map labels; cached downloads, --refresh to refetch)
 ```
 
 Switch the rules engine with `RULES_ENGINE=fallback` (default is ZEN when installed). Optional parser backends: copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`, or run Ollama and set `LLM_BACKEND=ollama`. The default is Offline (structured form), because no model we ran beats proposing nothing (`results/parser_eval.md`). Switch E3 with `E3_MODE=drafted|unstable_only|off` (default `unstable_only`, pending clinician review), and the 108 back-up with `STATE_108_BACKUP=0|1` (default on, T3 only).
@@ -179,7 +182,7 @@ Pitch deck: <link>
 ## 8. Credits and sources
 
 - **LogiFlow Sentinel**, the team's own earlier project (FastAPI + globe.gl + LangGraph + FAISS): https://github.com/jeetops7/RAG_Project_LogiflowSentinel (shell and RAG module reused; logistics logic removed).
-- OpenStreetMap contributors (ODbL) via the Overpass API; OSRM public server (fallback routing); Esri World Imagery tiles; the earth textures bundled with Sentinel (check their licences before redistributing).
+- OpenStreetMap contributors (ODbL) via the Overpass API; OSRM public server (fallback routing); Esri World Imagery tiles; Natural Earth (public domain) place names; OSM Nominatim for the optional online search fallback; the Inter typeface (SIL OFL 1.1, vendored in `web/vendor/inter/`); the earth textures bundled with Sentinel (check their licences before redistributing).
 - GoRules ZEN decision engine (`zen-engine`); globe.gl / three.js; FastAPI, Pydantic, LangGraph, LangChain, FAISS, fastembed, SimPy, NetworkX, Shapely, NumPy, Matplotlib, Hypothesis, pytest.
 - DIGIPIN: India Post specification and reference implementation.
 - Protocol basis: NHAI incident-management circulars and the NHAI ambulance norm (PIB); MoRTH road accident report 2025; CDC Field Triage Guidelines 2021; START triage; PM RAHAT scheme; Good Samaritan rules; Android Emergency Location Service; AIS-140. Several of these are used as summarised in the hackathon brief and should be checked against the originals.

@@ -8,20 +8,23 @@
 <style>
 :root{--bg:#04060A;--fg:rgba(255,255,255,.94);--fg2:rgba(235,240,255,.64);--fg3:rgba(235,240,255,.4);--line:rgba(255,255,255,.1);--red:#FF5C4D;--amber:#FFB340;--mint:#5EE0A0;--ice:#9CC4FF}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(120% 90% at 40% 0,#0B1220,#04060A 60%);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;min-height:100vh;padding:28px 36px 60px;max-width:1180px;margin:0 auto}
+body{margin:0;background:radial-gradient(120% 90% at 40% 0,#0B1220,#04060A 60%);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;min-height:100vh;padding:28px 36px 60px;max-width:1480px;margin:0 auto}
 h1{font-size:1.4rem;margin:0 0 4px;font-weight:600}
 h2{font-size:1.02rem;margin:34px 0 6px;font-weight:600}
 h2 .k{color:var(--fg3);font-weight:500;margin-right:8px}
 .sub{color:var(--fg2);font-size:.86rem;line-height:1.45;max-width:880px}
 .sim{display:inline-block;color:var(--amber);font-weight:700;letter-spacing:.06em;font-size:.72rem;border:1px solid var(--amber);border-radius:99px;padding:3px 10px;margin-left:10px;vertical-align:middle}
 .lead{font-size:1.06rem;line-height:1.5;margin:18px 0 6px;padding:14px 18px;border-left:3px solid var(--mint);background:rgba(94,224,160,.06);border-radius:0 12px 12px 0;max-width:900px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;align-items:start}
+.grid>table{min-width:0}
+.tw{overflow-x:auto}
+@media (max-width:1320px){.grid{grid-template-columns:1fr}}
 .assume{font-size:.76rem;color:var(--fg2);line-height:1.5;border:1px dashed rgba(255,179,64,.4);border-radius:12px;padding:10px 12px;background:rgba(255,179,64,.04)}
 .assume b{color:var(--amber);font-size:.66rem;letter-spacing:.1em;display:block;margin-bottom:4px}
 table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
 th{text-align:left;font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-td.n{text-align:right}th.n{text-align:right}
+td.n{text-align:right;white-space:nowrap}th.n{text-align:right}
 tr.def td{background:rgba(94,224,160,.05)}
 .big{font-size:1.15rem;font-weight:600}
 .pos{color:var(--mint)}.neg{color:var(--red)}.mid{color:var(--fg2)}

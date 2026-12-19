@@ -19,3 +19,4 @@ ollama*.log
 .ollama/
 scratch/
 *.tmp
+dist/
